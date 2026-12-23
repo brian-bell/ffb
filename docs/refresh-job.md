@@ -220,11 +220,12 @@ ffb league sync S --league sleeper --week W-1                    # caches /match
 ffb retro S --week W-1 --league sleeper --from-matchups --publish  # locks actuals, publishes retro
 ```
 
-Retro does not POST the Sleeper actuals.
+`--publish` also POSTs the locked Sleeper actuals to `/api/actuals`, so no
+separate step is needed.
 
-### 3. Sleeper actuals (after `make refresh`)
+### 3. Re-posting Sleeper actuals by hand
 
-POST the locked file
+Only when a week was locked before this POST existed, or the POST failed: POST the locked file
 `snapshots/actuals/sleeper_<FFB_SLEEPER_LEAGUE_ID>/<S>_week<W-1>.json` to
 `/api/actuals?league=sleeper:<FFB_SLEEPER_LEAGUE_ID>` with the browser
 User-Agent. Confirm `GET /api/actuals` for the Sleeper key returns
