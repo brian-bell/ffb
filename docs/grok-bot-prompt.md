@@ -354,9 +354,9 @@ Run this after the Yahoo commands. Do not scrape Yahoo for it.
 1. `uv run ffb league sync S --league sleeper --week W-1` caches `/matchups`
    for that week (this is the live Sleeper fetch).
 2. `uv run ffb retro S --week W-1 --league sleeper --from-matchups --publish`
-   maps that cache into a local actuals snapshot and posts the retro envelope
-   to the Sleeper command-center slot. It does not call Sleeper again, and it
-   does not POST the actuals bundle.
+   maps that cache into a local actuals snapshot, POSTs that bundle to
+   `/api/actuals?league=sleeper:…`, and posts the retro envelope to the
+   Sleeper command-center slot. It does not call Sleeper again.
 
 If `GET /api/leagues` shows the `sleeper:…` bundle with a `synced_at`
 before today, run `uv run ffb league sync S --league sleeper --push`. It pulls

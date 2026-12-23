@@ -478,7 +478,9 @@ def test_sleeper_retro_publish_posts_to_its_own_slot(tmp_path, monkeypatch):
     posted = []
 
     def fake_post(self, url, **kwargs):
-        posted.append({"url": str(httpx.URL(url, params=kwargs.get("params") or {}))})
+        posted.append(
+            {"url": str(httpx.URL(url, params=kwargs.get("params") or {})), "json": kwargs["json"]}
+        )
 
         class _Response:
             status_code = 200
@@ -498,9 +500,12 @@ def test_sleeper_retro_publish_posts_to_its_own_slot(tmp_path, monkeypatch):
     )
     assert result.exit_code == 0, result.output
     assert "Published retro week 2" in result.output
-    assert posted[0]["url"].endswith(
-        f"/api/inseason/retro?league={quote(config.SLEEPER_LEAGUE_KEY, safe='')}"
-    )
+    slot = quote(config.SLEEPER_LEAGUE_KEY, safe="")
+    # FFB-3: without the actuals POST the Worker answers GET /api/actuals 404.
+    assert posted[0]["url"].endswith(f"/api/actuals?league={slot}")
+    assert posted[0]["json"]["source"] == "sleeper"
+    assert posted[0]["json"]["league"]["week"] == 2
+    assert posted[1]["url"].endswith(f"/api/inseason/retro?league={slot}")
     assert "sekrit" not in result.output
 
 

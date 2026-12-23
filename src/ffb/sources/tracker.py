@@ -216,3 +216,28 @@ def publish_league_bundle(
             return {"error": error.error, "message": error.message}
         raise error
     return response.json()
+
+
+def publish_actuals(
+    client: httpx.Client, cfg: TrackerConfig, bundle: dict[str, Any], league_key: str
+) -> Any:
+    """POST one WeeklyActualsBundle to its league's slot; return the Worker's summary."""
+    url = f"{cfg.base_url}/api/actuals"
+    log.info(
+        "api request provider=tracker method=POST url=%s season=%s week=%s league=%s",
+        url,
+        bundle.get("season"),
+        (bundle.get("league") or {}).get("week"),
+        league_key,
+    )
+    response = client.post(
+        url,
+        json=bundle,
+        params={"league": league_key},
+        headers=_headers(cfg, BROWSER_USER_AGENT),
+        timeout=60.0,
+    )
+    log.info("api response provider=tracker status=%s", response.status_code)
+    if response.status_code >= 400:
+        raise _publish_error(response, "actuals rejected")
+    return response.json()

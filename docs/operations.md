@@ -144,7 +144,8 @@ Yahoo. `league sync --week` caches Sleeper `/matchups` (that fetch is live).
 envelope to the Sleeper slot. `retro --league sleeper` without
 `--from-matchups` instead pulls `GET /api/actuals?league=sleeper:…`, so a
 posted Sleeper bundle grades the same way Yahoo's does. Retro does not itself
-call Sleeper, and `--publish` does not POST the actuals bundle.
+call Sleeper. With `--from-matchups`, `--publish` first POSTs the locked
+actuals bundle to `/api/actuals?league=sleeper:…`, then the retro envelope.
 
 ```sh
 ffb league sync S --league sleeper --week W-1

@@ -93,6 +93,7 @@ from ffb.sources.tracker import (
     fetch_actuals,
     fetch_free_agents,
     fetch_league_bundle,
+    publish_actuals,
     publish_inseason,
     publish_league_bundle,
 )
@@ -1244,6 +1245,10 @@ def retro(
     _render_retro(report)
     _render_shadow(shadow)
     if publish:
+        if from_matchups:
+            # Sleeper actuals exist only in the local cache; without this POST
+            # the Worker has no actuals key for the week and GET answers 404.
+            _publish_actuals(bundle, league_key)
         _publish_report(
             build_envelope(
                 "retro",
@@ -1741,6 +1746,25 @@ def _publish_report(envelope: dict, league_key: str | None = None) -> None:
         raise typer.Exit(code=1) from exc
     week = summary.get("week", envelope["week"]) if isinstance(summary, dict) else envelope["week"]
     console.print(f"[green]Published {kind} week {week} to the tracker.[/green]")
+
+
+def _publish_actuals(bundle, league_key: str) -> None:
+    """POST the locked weekly actuals to the league's slot; failures exit 1."""
+    try:
+        cfg = TrackerConfig.from_env()
+    except TrackerConfigError as exc:
+        console.print(f"[red]Publish skipped:[/red] {exc}.")
+        raise typer.Exit(code=1) from exc
+    try:
+        with _tracker_client() as client:
+            publish_actuals(client, cfg, bundle.data, league_key)
+    except TrackerPublishError as exc:
+        console.print(f"[red]Tracker rejected the actuals:[/red] {exc.error} — {exc.message}")
+        raise typer.Exit(code=1) from exc
+    except httpx.HTTPError as exc:
+        console.print(f"[red]Actuals publish failed:[/red] {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    console.print(f"[green]Published actuals week {bundle.league['week']} to the tracker.[/green]")
 
 
 def _lock_actuals_snapshot(
