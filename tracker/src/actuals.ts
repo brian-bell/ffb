@@ -150,9 +150,15 @@ function parseBundle(payload: unknown, season?: number): WeeklyActualsBundle {
     throw new Error("league.num_teams must be even so matchups can pair every team");
   }
 
-  const matchups = parseMatchups(list(data.matchups, "matchups"), league.week, league.num_teams);
+  const allowByes = data.source === "sleeper";
+  const matchups = parseMatchups(
+    list(data.matchups, "matchups"),
+    league.week,
+    league.num_teams,
+    allowByes,
+  );
   const teamKeys = new Set(matchups.flatMap((matchup) => matchup.teams.map((team) => team.team_key)));
-  const players = parsePlayers(list(data.players, "players"), teamKeys);
+  const players = parsePlayers(list(data.players, "players"), teamKeys, league.num_teams, allowByes);
   return {
     schema_version: ACTUALS_SCHEMA_VERSION,
     source: data.source,
@@ -186,9 +192,18 @@ function upgradeV1Players(players: unknown): unknown {
   });
 }
 
-function parseMatchups(matchups: unknown[], week: number, numTeams: number): ActualsMatchup[] {
+function parseMatchups(
+  matchups: unknown[],
+  week: number,
+  numTeams: number,
+  allowByes: boolean,
+): ActualsMatchup[] {
   const expected = numTeams / 2;
-  if (matchups.length !== expected) {
+  if (allowByes) {
+    if (matchups.length < 1 || matchups.length > expected) {
+      throw new Error(`matchups must include 1 to ${expected} pairings`);
+    }
+  } else if (matchups.length !== expected) {
     throw new Error(`matchups must cover every team (${expected} pairings)`);
   }
   const ids = new Set<string>();
@@ -214,9 +229,15 @@ function parseMatchups(matchups: unknown[], week: number, numTeams: number): Act
   });
 }
 
-function parsePlayers(players: unknown[], teamKeys: Set<string>): ActualsPlayer[] {
+function parsePlayers(
+  players: unknown[],
+  teamKeys: Set<string>,
+  numTeams: number,
+  allowByes: boolean,
+): ActualsPlayer[] {
   const ids = new Set<string>();
-  return players.map((value, index) => {
+  const playerTeams = new Set<string>();
+  const parsed = players.map((value, index) => {
     const player = mapping(value, `players[${index}]`);
     exactKeys(
       player,
@@ -227,7 +248,10 @@ function parsePlayers(players: unknown[], teamKeys: Set<string>): ActualsPlayer[
     if (ids.has(nativeId)) throw new Error("native player IDs must be unique across actuals");
     ids.add(nativeId);
     const teamKey = nonemptyString(player.team_key, `players[${index}].team_key`);
-    if (!teamKeys.has(teamKey)) throw new Error("player team_key must appear on the scoreboard");
+    if (!allowByes && !teamKeys.has(teamKey)) {
+      throw new Error("player team_key must appear on the scoreboard");
+    }
+    playerTeams.add(teamKey);
     return {
       native_id: nativeId,
       native_player_key: nonemptyString(player.native_player_key, `players[${index}].native_player_key`),
@@ -237,6 +261,11 @@ function parsePlayers(players: unknown[], teamKeys: Set<string>): ActualsPlayer[
       points: finite(player.points, `players[${index}].points`),
     };
   });
+  if (allowByes) {
+    const covered = new Set([...teamKeys, ...playerTeams]);
+    if (covered.size !== numTeams) throw new Error("matchups and players must cover every team");
+  }
+  return parsed;
 }
 
 function mapping(value: unknown, name: string): Record<string, unknown> {

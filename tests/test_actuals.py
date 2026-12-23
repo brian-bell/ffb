@@ -160,3 +160,113 @@ def test_parse_actuals_rejects_a_payload_mixing_v1_and_v2_identity_fields():
     data["players"][0]["native_id"] = "collide"
     with pytest.raises(ValueError, match="mix schema-v1 and schema-v2"):
         parse_actuals(data, season=2024)
+
+
+def _sleeper_bye_bundle():
+    """Four-team Sleeper week: one pairing and two bye teams with player rows."""
+    return {
+        "schema_version": 2,
+        "source": "sleeper",
+        "synced_at": "2026-12-16T16:00:00Z",
+        "league": {
+            "league_id": "1395854363380965376",
+            "league_key": "sleeper:1395854363380965376",
+            "name": "2026-ff-nyt",
+            "season": 2026,
+            "week": 15,
+            "num_teams": 4,
+        },
+        "matchups": [
+            {
+                "matchup_id": "1",
+                "week": 15,
+                "teams": [
+                    {"team_key": "sleeper:1395854363380965376.t.6", "points": 132.88},
+                    {"team_key": "sleeper:1395854363380965376.t.11", "points": 111.6},
+                ],
+            }
+        ],
+        "players": [
+            {
+                "native_id": "r6",
+                "native_player_key": "sleeper:r6",
+                "name": "Paired Starter",
+                "team_key": "sleeper:1395854363380965376.t.6",
+                "selected_position": "QB",
+                "points": 20.0,
+            },
+            {
+                "native_id": "r11",
+                "native_player_key": "sleeper:r11",
+                "name": "Paired Opponent",
+                "team_key": "sleeper:1395854363380965376.t.11",
+                "selected_position": "QB",
+                "points": 18.0,
+            },
+            {
+                "native_id": "r1",
+                "native_player_key": "sleeper:r1",
+                "name": "Bye Starter",
+                "team_key": "sleeper:1395854363380965376.t.1",
+                "selected_position": "QB",
+                "points": 10.0,
+            },
+            {
+                "native_id": "r7",
+                "native_player_key": "sleeper:r7",
+                "name": "Other Bye",
+                "team_key": "sleeper:1395854363380965376.t.7",
+                "selected_position": "QB",
+                "points": 12.0,
+            },
+        ],
+    }
+
+
+def test_actuals_accepts_a_sleeper_bye_week_bundle():
+    bundle = parse_actuals(_sleeper_bye_bundle(), season=2026)
+    assert len(bundle.matchups) == 1
+    assert {row["team_key"] for row in bundle.players} == {
+        "sleeper:1395854363380965376.t.6",
+        "sleeper:1395854363380965376.t.11",
+        "sleeper:1395854363380965376.t.1",
+        "sleeper:1395854363380965376.t.7",
+    }
+
+
+@pytest.mark.parametrize("source", ["yahoo", "fixture"])
+def test_actuals_rejects_yahoo_or_fixture_bundle_missing_a_pairing(source):
+    data = _sleeper_bye_bundle()
+    data["source"] = source
+    with pytest.raises(ValueError, match="matchups"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_sleeper_bye_week_missing_a_team():
+    data = _sleeper_bye_bundle()
+    data["players"] = [row for row in data["players"] if not row["team_key"].endswith(".t.7")]
+    with pytest.raises(ValueError, match="team"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_sleeper_bye_week_with_an_extra_team():
+    data = _sleeper_bye_bundle()
+    data["players"].append(
+        {
+            "native_id": "extra",
+            "native_player_key": "sleeper:extra",
+            "name": "Unknown",
+            "team_key": "sleeper:1395854363380965376.t.99",
+            "selected_position": "BN",
+            "points": 0.0,
+        }
+    )
+    with pytest.raises(ValueError, match="team"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_sleeper_bundle_with_zero_matchups():
+    data = _sleeper_bye_bundle()
+    data["matchups"] = []
+    with pytest.raises(ValueError, match="matchups"):
+        parse_actuals(data, season=2026)

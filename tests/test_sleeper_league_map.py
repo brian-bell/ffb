@@ -594,17 +594,152 @@ def test_unpaired_matchup_ids_are_refused():
         )
 
 
-def test_a_bye_matchup_id_is_refused():
+def _twelve_team_league():
+    league = _load("league.json")
+    league["total_rosters"] = 12
+    return league
+
+
+def _week15_entry(roster_id, matchup_id, points, starter_id, bench_id, starter_pts, bench_pts):
+    return {
+        "roster_id": roster_id,
+        "matchup_id": matchup_id,
+        "points": points,
+        "players": [starter_id, bench_id],
+        "starters": [starter_id, "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+        "players_points": {starter_id: starter_pts, bench_id: bench_pts},
+    }
+
+
+def _week15_matchups():
+    """Live Week 15 shape: four paired playoff games and four null-id byes."""
+    rows = [
+        (6, 1, 132.88, "r6-qb", "r6-bn", 20.0, 4.0),
+        (11, 1, 111.6, "r11-qb", "r11-bn", 18.0, 3.0),
+        (2, 2, 105.76, "r2-qb", "r2-bn", 16.0, 2.0),
+        (4, 2, 130.68, "r4-qb", "r4-bn", 22.0, 5.0),
+        (3, 4, 131.44, "r3-qb", "r3-bn", 21.0, 1.0),
+        (9, 4, 120.38, "r9-qb", "r9-bn", 17.0, 6.0),
+        (5, 5, 117.1, "r5-qb", "r5-bn", 15.0, 7.0),
+        (12, 5, 103.4, "r12-qb", "r12-bn", 14.0, 8.0),
+        (1, None, 80.92, "r1-qb", "r1-bn", 10.0, 0.5),
+        (7, None, 115.44, "r7-qb", "r7-bn", 12.0, 1.5),
+        (8, None, 130.18, "r8-qb", "r8-bn", 19.0, 2.5),
+        (10, None, 150.54, "r10-qb", "r10-bn", 25.0, 3.5),
+    ]
+    return [_week15_entry(*row) for row in rows]
+
+
+def _clear_bye_players(rows):
+    rows[8]["players"] = []
+    rows[8]["players_points"] = {}
+
+
+def _map_week15(matchups=None, league=None):
+    return sl.actuals_from_matchups(
+        league=league or _twelve_team_league(),
+        matchups=matchups if matchups is not None else _week15_matchups(),
+        week=15,
+        season=2026,
+        synced_at=SYNCED_AT,
+    )
+
+
+def test_week15_byes_keep_player_rows_and_omit_fake_matchups():
+    bundle = _map_week15()
+    prefix = config.SLEEPER_LEAGUE_KEY
+    assert bundle.matchups == [
+        {
+            "matchup_id": "1",
+            "week": 15,
+            "teams": [
+                {"team_key": f"{prefix}.t.6", "points": 132.88},
+                {"team_key": f"{prefix}.t.11", "points": 111.6},
+            ],
+        },
+        {
+            "matchup_id": "2",
+            "week": 15,
+            "teams": [
+                {"team_key": f"{prefix}.t.2", "points": 105.76},
+                {"team_key": f"{prefix}.t.4", "points": 130.68},
+            ],
+        },
+        {
+            "matchup_id": "4",
+            "week": 15,
+            "teams": [
+                {"team_key": f"{prefix}.t.3", "points": 131.44},
+                {"team_key": f"{prefix}.t.9", "points": 120.38},
+            ],
+        },
+        {
+            "matchup_id": "5",
+            "week": 15,
+            "teams": [
+                {"team_key": f"{prefix}.t.5", "points": 117.1},
+                {"team_key": f"{prefix}.t.12", "points": 103.4},
+            ],
+        },
+    ]
+    assert len(bundle.players) == 24
+    by_id = {player["native_id"]: player for player in bundle.players}
+    assert by_id["r6-qb"]["selected_position"] == "QB"
+    assert by_id["r6-qb"]["points"] == 20.0
+    assert by_id["r6-bn"]["selected_position"] == "BN"
+    assert by_id["r6-bn"]["points"] == 4.0
+    assert by_id["r1-qb"]["team_key"] == f"{prefix}.t.1"
+    assert by_id["r1-qb"]["selected_position"] == "QB"
+    assert by_id["r1-qb"]["points"] == 10.0
+    assert by_id["r10-bn"]["team_key"] == f"{prefix}.t.10"
+    assert by_id["r10-bn"]["selected_position"] == "BN"
+    bye_keys = {f"{prefix}.t.{rid}" for rid in (1, 7, 8, 10)}
+    paired_keys = {team["team_key"] for matchup in bundle.matchups for team in matchup["teams"]}
+    assert paired_keys.isdisjoint(bye_keys)
+    assert {player["team_key"] for player in bundle.players} == paired_keys | bye_keys
+
+
+def test_integer_zero_is_a_matchup_id_not_a_bye():
     matchups = _load("matchups_week2.json")
-    matchups[1]["matchup_id"] = None
-    with pytest.raises(ValueError, match="bye"):
-        sl.actuals_from_matchups(
-            league=_load("league.json"),
-            matchups=matchups,
-            week=2,
-            season=2026,
-            synced_at=SYNCED_AT,
-        )
+    matchups[0]["matchup_id"] = 0
+    matchups[1]["matchup_id"] = 0
+    bundle = sl.actuals_from_matchups(
+        league=_load("league.json"),
+        matchups=matchups,
+        week=2,
+        season=2026,
+        synced_at=SYNCED_AT,
+    )
+    assert bundle.matchups[0]["matchup_id"] == "0"
+    assert len(bundle.matchups) == 1
+
+
+@pytest.mark.parametrize(
+    ("mutate", "match"),
+    [
+        (lambda rows: rows[0].__setitem__("matchup_id", ""), "matchup_id"),
+        (lambda rows: rows[0].__setitem__("matchup_id", True), "matchup_id"),
+        (lambda rows: rows[0].__setitem__("matchup_id", 1.5), "matchup_id"),
+        (lambda rows: rows[0].__setitem__("matchup_id", 0), "pairs 1"),
+        (lambda rows: rows[8].__setitem__("matchup_id", 1), "pairs 3"),
+        (lambda rows: rows[1].__setitem__("matchup_id", None), "pairs 1"),
+        (lambda rows: rows[0].pop("matchup_id"), "matchup_id"),
+        (lambda rows: rows[0].pop("players_points"), "players_points"),
+        (lambda rows: rows[8].pop("players_points"), "players_points"),
+        (lambda rows: rows[0].pop("points"), "points"),
+        (lambda rows: rows[8].pop("points"), "points"),
+        (lambda rows: rows.__setitem__(0, "nope"), "object"),
+        (lambda rows: rows.pop(), "rosters"),
+        (lambda rows: rows[8].__setitem__("roster_id", 6), "roster"),
+        (lambda rows: rows[9].__setitem__("roster_id", 1), "roster"),
+        (_clear_bye_players, "team"),
+    ],
+)
+def test_week15_matchups_refuse_malformed_payloads(mutate, match):
+    matchups = _week15_matchups()
+    mutate(matchups)
+    with pytest.raises(ValueError, match=match):
+        _map_week15(matchups)
 
 
 class _CrosswalkStore:

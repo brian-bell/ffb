@@ -843,3 +843,104 @@ def test_retro_hindsight_compares_against_started_snapshot_players_only():
     assert retro["hindsight_total"] == 5.0
     assert retro["hindsight_delta"] == 0.0
     assert retro["hindsight_sit"] == []
+
+
+def _sleeper_bye_week_actuals(*, user_on_bye: bool):
+    prefix = "sleeper:1395854363380965376"
+    user = f"{prefix}.t.6"
+    opponent = f"{prefix}.t.11"
+    bye_a = f"{prefix}.t.1"
+    bye_b = f"{prefix}.t.7"
+    if user_on_bye:
+        paired = [
+            {"team_key": bye_a, "points": 80.92},
+            {"team_key": opponent, "points": 111.6},
+        ]
+    else:
+        paired = [
+            {"team_key": user, "points": 132.88},
+            {"team_key": opponent, "points": 111.6},
+        ]
+    player_teams = {
+        "55501": user,
+        "29279": user,
+        "99901": opponent,
+        "10001": bye_a,
+        "10007": bye_b,
+    }
+    return {
+        "schema_version": 2,
+        "source": "sleeper",
+        "synced_at": "2026-12-16T16:00:00Z",
+        "league": {
+            "league_id": "1395854363380965376",
+            "league_key": prefix,
+            "name": "2026-ff-nyt",
+            "season": 2024,
+            "week": 1,
+            "num_teams": 4,
+        },
+        "matchups": [{"matchup_id": "1", "week": 1, "teams": paired}],
+        "players": [
+            {
+                "native_id": "55501",
+                "native_player_key": "sleeper:55501",
+                "name": "Slow Back",
+                "team_key": player_teams["55501"],
+                "selected_position": "RB",
+                "points": 2.0,
+            },
+            {
+                "native_id": "29279",
+                "native_player_key": "sleeper:29279",
+                "name": "Derrick Henry",
+                "team_key": player_teams["29279"],
+                "selected_position": "BN",
+                "points": 24.0,
+            },
+            {
+                "native_id": "99901",
+                "native_player_key": "sleeper:99901",
+                "name": "Rival Receiver",
+                "team_key": player_teams["99901"],
+                "selected_position": "WR",
+                "points": 10.0,
+            },
+            {
+                "native_id": "10001",
+                "native_player_key": "sleeper:10001",
+                "name": "Bye Back",
+                "team_key": player_teams["10001"],
+                "selected_position": "RB",
+                "points": 8.0,
+            },
+            {
+                "native_id": "10007",
+                "native_player_key": "sleeper:10007",
+                "name": "Other Bye",
+                "team_key": player_teams["10007"],
+                "selected_position": "WR",
+                "points": 9.0,
+            },
+        ],
+    }
+
+
+def test_retro_grades_a_paired_user_team_during_a_sleeper_bye_week():
+    advice = _advice()
+    advice["team_key"] = "sleeper:1395854363380965376.t.6"
+    retro = retro_report(advice, _sleeper_bye_week_actuals(user_on_bye=False))
+    assert retro["started_total"] == 2.0
+    assert retro["matchup"]["user_team_key"] == "sleeper:1395854363380965376.t.6"
+    assert retro["matchup"]["opponent_team_key"] == "sleeper:1395854363380965376.t.11"
+    assert retro["matchup"]["user_points"] == 132.88
+    assert retro["matchup"]["opponent_points"] == 111.6
+
+
+def test_retro_grades_a_bye_user_team_with_no_opponent():
+    advice = _advice()
+    advice["team_key"] = "sleeper:1395854363380965376.t.6"
+    retro = retro_report(advice, _sleeper_bye_week_actuals(user_on_bye=True))
+    assert retro["started_total"] == 2.0
+    assert retro["recommended_total"] == 24.0
+    assert retro["matchup"] is None
