@@ -31,6 +31,104 @@ describe("parseActuals", () => {
     expect(parseActuals({ ...fixture, extra: true }, { season: 2024 }).ok).toBe(false);
     expect(parseActuals(fixture, { season: 2026 }).ok).toBe(false);
   });
+
+  function sleeperByeBundle(): Record<string, unknown> {
+    return {
+      schema_version: 2,
+      source: "sleeper",
+      synced_at: "2026-12-16T16:00:00Z",
+      league: {
+        league_id: "1395854363380965376",
+        league_key: "sleeper:1395854363380965376",
+        name: "2026-ff-nyt",
+        season: 2026,
+        week: 15,
+        num_teams: 4,
+      },
+      matchups: [
+        {
+          matchup_id: "1",
+          week: 15,
+          teams: [
+            { team_key: "sleeper:1395854363380965376.t.6", points: 132.88 },
+            { team_key: "sleeper:1395854363380965376.t.11", points: 111.6 },
+          ],
+        },
+      ],
+      players: [
+        {
+          native_id: "r6",
+          native_player_key: "sleeper:r6",
+          name: "Paired Starter",
+          team_key: "sleeper:1395854363380965376.t.6",
+          selected_position: "QB",
+          points: 20,
+        },
+        {
+          native_id: "r11",
+          native_player_key: "sleeper:r11",
+          name: "Paired Opponent",
+          team_key: "sleeper:1395854363380965376.t.11",
+          selected_position: "QB",
+          points: 18,
+        },
+        {
+          native_id: "r1",
+          native_player_key: "sleeper:r1",
+          name: "Bye Starter",
+          team_key: "sleeper:1395854363380965376.t.1",
+          selected_position: "QB",
+          points: 10,
+        },
+        {
+          native_id: "r7",
+          native_player_key: "sleeper:r7",
+          name: "Other Bye",
+          team_key: "sleeper:1395854363380965376.t.7",
+          selected_position: "QB",
+          points: 12,
+        },
+      ],
+    };
+  }
+
+  it("accepts a Sleeper bye-week bundle", () => {
+    const parsed = parseActuals(sleeperByeBundle(), { season: 2026 });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.bundle.matchups).toHaveLength(1);
+    expect(parsed.bundle.players).toHaveLength(4);
+  });
+
+  it("rejects a Yahoo or fixture bundle missing a pairing", () => {
+    for (const source of ["yahoo", "fixture"]) {
+      const parsed = parseActuals({ ...sleeperByeBundle(), source }, { season: 2026 });
+      expect(parsed.ok).toBe(false);
+    }
+  });
+
+  it("rejects a Sleeper bye-week bundle missing a team, with an extra team, or with no matchups", () => {
+    const missing = sleeperByeBundle();
+    missing.players = (missing.players as Array<Record<string, unknown>>).filter(
+      (row) => row.team_key !== "sleeper:1395854363380965376.t.7",
+    );
+    expect(parseActuals(missing, { season: 2026 }).ok).toBe(false);
+
+    const extra = sleeperByeBundle();
+    (extra.players as Array<Record<string, unknown>>).push({
+      native_id: "extra",
+      native_player_key: "sleeper:extra",
+      name: "Unknown",
+      team_key: "sleeper:1395854363380965376.t.99",
+      selected_position: "BN",
+      points: 0,
+    });
+    expect(parseActuals(extra, { season: 2026 }).ok).toBe(false);
+
+    const empty = sleeperByeBundle();
+    empty.matchups = [];
+    expect(parseActuals(empty, { season: 2026 }).ok).toBe(false);
+  });
 });
 
 describe("Worker /api/actuals", () => {

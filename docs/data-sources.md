@@ -590,7 +590,9 @@ occupant of DuckDB `league_*` and Worker `league:bundle:current`.
   transaction `leg` is the week the move was filed, not the week it becomes
   usable, so lineup does not filter on it. `actuals_from_matchups` maps the
   matchup payload to a `WeeklyActualsBundle`
-  (`source: "sleeper"`). `ffb retro --league sleeper --week N --from-matchups`
+  (`source: "sleeper"`). A playoff bye is an explicit `matchup_id: null`:
+  those teams keep their player rows and are omitted from `matchups`. A
+  missing `matchup_id` key is refused. `ffb retro --league sleeper --week N --from-matchups`
   reads the cached snapshot and does not fetch; it refuses a week that the
   cached `state_nfl` says is still in play. A re-sync that rewrites the same
   scores does not break the lock (`synced_at` is ignored when comparing). A live

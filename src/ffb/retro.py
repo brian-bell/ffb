@@ -203,7 +203,7 @@ def retro_report(advice: dict[str, Any], actuals: WeeklyActualsBundle | dict[str
 
     by_id = {str(row["native_id"]): row for row in players}
     team_key = snapshot["team_key"]
-    if team_key not in _scoreboard_team_keys(matchups):
+    if team_key not in _actuals_team_keys(bundle):
         raise ValueError(f"actuals scoreboard does not include snapshot team_key {team_key}")
     user_actuals = [row for row in players if row["team_key"] == team_key]
     recommended = snapshot["report"]["optimal"]
@@ -314,7 +314,7 @@ def shadow_report(
     )
     by_id = {str(row["native_id"]): row for row in bundle.players}
     team_key = snapshot["team_key"]
-    if team_key not in _scoreboard_team_keys(bundle.matchups):
+    if team_key not in _actuals_team_keys(bundle):
         raise ValueError(f"actuals scoreboard does not include snapshot team_key {team_key}")
     started = [
         row
@@ -578,6 +578,16 @@ def _scoreboard_team_keys(matchups: list[dict[str, Any]]) -> set[str]:
             key = team.get("team_key")
             if key:
                 keys.add(key)
+    return keys
+
+
+def _actuals_team_keys(bundle: WeeklyActualsBundle) -> set[str]:
+    """Paired teams plus any bye teams that appear only on player rows."""
+    keys = _scoreboard_team_keys(bundle.matchups)
+    for row in bundle.players:
+        key = row.get("team_key")
+        if key:
+            keys.add(key)
     return keys
 
 

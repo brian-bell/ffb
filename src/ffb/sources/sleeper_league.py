@@ -754,7 +754,9 @@ def actuals_from_matchups(
     is a refusal, not a zero scoreboard. Starters zip with ``roster_positions``
     the same way ``parse_roster`` does, so the slots line up with a sit/start
     snapshot from that week. ``/matchups`` has no reserve list, so an IR player
-    is labeled BN. A null ``matchup_id`` (bye) is rejected.
+    is labeled BN. An explicit null ``matchup_id`` is a playoff bye: those
+    teams keep their player rows and are omitted from ``matchups``. A missing
+    ``matchup_id`` key is refused.
     """
     if type(week) is not int or week <= 0:
         raise ValueError("week must be a positive integer")
@@ -773,15 +775,19 @@ def actuals_from_matchups(
     grouped: dict[str, list[dict[str, Any]]] = {}
     order: list[str] = []
     player_rows: list[dict[str, Any]] = []
+    seen_rosters: set[str] = set()
     for i, entry in enumerate(matchups):
         if not isinstance(entry, dict):
             raise ValueError(f"Sleeper matchup [{i}] must be an object")
-        raw_id = entry.get("matchup_id")
-        if raw_id is None:
-            raise ValueError(f"Sleeper matchup [{i}] has no matchup_id; bye weeks are unsupported")
-        matchup_id = (
-            str(raw_id) if type(raw_id) is int else _str(raw_id, f"matchups[{i}].matchup_id")
-        )
+        if "matchup_id" not in entry:
+            raise ValueError(f"Sleeper matchup [{i}] is missing matchup_id")
+        raw_id = entry["matchup_id"]
+        bye = raw_id is None
+        matchup_id = None
+        if not bye:
+            matchup_id = (
+                str(raw_id) if type(raw_id) is int else _str(raw_id, f"matchups[{i}].matchup_id")
+            )
         raw_player_points = entry.get("players_points")
         if not isinstance(raw_player_points, dict):
             raise ValueError(
@@ -795,12 +801,16 @@ def actuals_from_matchups(
             league_id=meta["league_id"],
             players_by_id=players_by_id,
         )
-        if matchup_id not in grouped:
-            order.append(matchup_id)
-            grouped[matchup_id] = []
-        grouped[matchup_id].append(
-            {"team_key": parsed["team_key"], "points": _team_points(entry, i)}
-        )
+        team_key = parsed["team_key"]
+        if team_key in seen_rosters:
+            raise ValueError(f"Sleeper matchup [{i}] duplicates roster {team_key}")
+        seen_rosters.add(team_key)
+        points = _team_points(entry, i)
+        if not bye:
+            if matchup_id not in grouped:
+                order.append(matchup_id)
+                grouped[matchup_id] = []
+            grouped[matchup_id].append({"team_key": team_key, "points": points})
         for player in parsed["players"]:
             pid = player["native_id"]
             player_rows.append(
@@ -808,7 +818,7 @@ def actuals_from_matchups(
                     "native_id": pid,
                     "native_player_key": player["native_player_key"],
                     "name": player["name"],
-                    "team_key": parsed["team_key"],
+                    "team_key": team_key,
                     "selected_position": player["selected_position"],
                     "points": _player_points(raw_player_points, pid),
                 }
