@@ -67,7 +67,9 @@ _PLAYER_COLS = (
     "fg_made_40_49",
     "fg_made_50_59",
     "fg_made_60_",
+    "fg_missed",
     "pat_made",
+    "pat_missed",
 )
 _GAME_COLS = (
     "season",
@@ -95,7 +97,11 @@ _OFFENSE = {
     "fg_made_20_29": "fgm_20_29",
     "fg_made_30_39": "fgm_30_39",
     "fg_made_40_49": "fgm_40_49",
+    "fg_made_50_59": "fgm_50p",
+    "fg_made_60_": "fgm_60p",
+    "fg_missed": "fgmiss",
     "pat_made": "xpm",
+    "pat_missed": "xpmiss",
 }
 _SKILL = {"QB", "RB", "WR", "TE", "K"}
 _POSITION = {"PK": "K"}
@@ -210,9 +216,6 @@ def _player_row(
     skill = None
     if position in _SKILL:
         stats = _offense_stats(item)
-        long_fg = _number(item.get("fg_made_50_59")) + _number(item.get("fg_made_60_"))
-        if long_fg:
-            stats["fgm_50p"] = long_fg
         if stats:
             gsis_id = item.get("player_id")
             if isinstance(gsis_id, str) and gsis_id:

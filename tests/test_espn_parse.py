@@ -6,9 +6,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ffb.config import FANTASY_POSITIONS, LEAGUE_SCORING
+from ffb.config import FANTASY_POSITIONS, LEAGUE_SCORING, ScoringConfig
 from ffb.scoring import ppr_points
 from ffb.sources.espn import fetch_projections, parse_projections, snapshot_key
+from ffb.sources.sleeper_league import parse_scoring_settings
 
 FIXTURE = Path(__file__).parent / "fixtures" / "espn_projections_sample.json"
 WEEK_FIXTURE = Path(__file__).parent / "fixtures" / "espn_projections_week1_sample.json"
@@ -85,22 +86,39 @@ def test_translated_stats_score_sensibly(raw):
 
 
 def test_decodes_real_kicker_projection(raw):
-    tucker = next(r for r in parse_projections(raw, season=2024) if r["native_id"] == "15683")
+    """ffb-ivw: Fractional distance bands still sum to the provider's total makes."""
+    kicker = next(player for player in raw if player["id"] == 15683)
+    provider_fg_total = kicker["stats"][0]["stats"]["83"]
+    tucker = parse_projections([kicker], season=2024)[0]
 
     assert tucker["position"] == "K"
-    assert tucker["stats"] == {
-        "fgm_50p": 4.622432766,
-        "fgm_40_49": 7.461598239,
-        "fgm_30_39": 16.46551991,
-        "fgm_60p": 0.4,
-        "fgmiss": 3.931863785,
-        "xpm": 43.46817787,
-    }
-    assert (
-        round(sum(value for key, value in tucker["stats"].items() if key.startswith("fgm_"))) == 29
+    assert tucker["stats"] == pytest.approx(
+        {
+            "fgm_50p": 4.222432766,
+            "fgm_40_49": 7.461598239,
+            "fgm_30_39": 16.46551991,
+            "fgm_60p": 0.4,
+            "fgmiss": 3.931863785,
+            "xpm": 43.46817787,
+        }
+    )
+    assert sum(value for key, value in tucker["stats"].items() if key.startswith("fgm_")) == (
+        pytest.approx(provider_fg_total)
     )
     assert round(tucker["stats"]["xpm"]) == 43
     assert ppr_points(tucker["stats"], LEAGUE_SCORING) == 0.0
+
+
+def test_overlapping_espn_long_field_goals_score_once(raw):
+    """ffb-ivw: The approved 55- and 60-yard example scores 5 + 6, not 5 + 5 + 6."""
+    kicker = next(player for player in raw if player["id"] == 15683)
+    kicker["stats"][0]["stats"] = {"74": 2, "201": 1}
+    league = FIXTURE.parent / "sleeper" / "league.json"
+    scoring = parse_scoring_settings(json.loads(league.read_text())["scoring_settings"])
+
+    (row,) = parse_projections([kicker], season=2024)
+
+    assert ppr_points(row["stats"], ScoringConfig(weights=scoring["weights"])) == 11
 
 
 def test_decodes_and_normalizes_real_team_defense_projection(raw):

@@ -94,6 +94,9 @@ def _translate_stats(espn_stats: dict[str, Any], position: str) -> dict[str, flo
         key = config.ESPN_STAT_MAP.get(int(raw_id))
         if key is not None and value is not None and (key != "def_ret_td" or position == "DEF"):
             out[key] = out.get(key, 0.0) + float(value)
+    if "fgm_50p" in out and "fgm_60p" in out:
+        # ESPN's 50+ total includes the 60+ band; Sleeper scores the bands separately.
+        out["fgm_50p"] = max(0.0, out["fgm_50p"] - out["fgm_60p"])
     return out
 
 

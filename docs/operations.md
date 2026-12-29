@@ -264,6 +264,18 @@ parses to nothing is rejected, the known-good snapshot stays, and the command
 prints that and exits 1. Other seasons still complete. Re-running without
 `--refresh` fetches only what is missing.
 
+Older nflverse player-stat snapshots lack `fg_missed` and `pat_missed`.
+Offline replay can split their 50–59 and 60+ makes, but cannot recover missed
+kicks. Run `uv run ffb calibrate priors --refresh` once to refetch the default
+2024 and 2025 seasons before fitting with corrected Sleeper kicker history.
+Backtests and new weekly fits read the refreshed inputs. Existing weekly
+calibration snapshots remain locked to preserve the models recorded in ledgers.
+
+ESPN projection snapshots already contain the raw distance buckets and do not
+need a refetch for this correction. To reparse an already-ingested slice that
+contains 60+ makes, use `uv run ffb season sync SEASON --offline --rebuild
+--source espn` and include `--week N` for a weekly slice.
+
 Sleeper's past-week endpoint does return per-player weekly forecasts. Its
 `updated_at` is a later storage rewrite, often after kickoff, so prior rows
 use `generated_at` `prior` and are kept only when that season's schedule has
