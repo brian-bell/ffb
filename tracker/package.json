@@ -23,6 +23,7 @@
     "bench:search": "vitest bench --config vitest.bench.config.ts player-pool --run",
     "dev": "npm run build:client && wrangler dev",
     "test": "vitest run",
+    "test:deploy-config": "node --test test/private-deploy-config.node.mjs",
     "test:browser": "npm run build:client && playwright test",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "typecheck": "tsc --noEmit",

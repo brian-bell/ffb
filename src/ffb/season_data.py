@@ -109,6 +109,11 @@ class SeasonDataService:
         if week is not None:
             config.projection_scope(week)
         sources = ["crosswalk", *expand_sources(selectors)]
+        teams = (
+            load_league_context(self.store, season).num_teams
+            if "ffc" in sources
+            else config.LEAGUE_NUM_TEAMS
+        )
         log.info(
             "sync start season=%s sources=%s policy=%s rebuild=%s week=%s",
             season,
@@ -118,7 +123,8 @@ class SeasonDataService:
             week,
         )
         results = [
-            self._sync_one(season, source, policy=policy, rebuild=rebuild) for source in sources
+            self._sync_one(season, source, policy=policy, rebuild=rebuild, teams=teams)
+            for source in sources
         ]
         if week is not None:
             for source in sources:
@@ -129,16 +135,15 @@ class SeasonDataService:
         return results
 
     def _sync_one(
-        self, season: int, source: str, *, policy: SnapshotPolicy, rebuild: bool
+        self, season: int, source: str, *, policy: SnapshotPolicy, rebuild: bool, teams: int
     ) -> SyncResult:
         attempted_at = self.clock().astimezone(UTC).isoformat().replace("+00:00", "Z")
         refresh = policy is SnapshotPolicy.REFRESH
-        league = load_league_context(self.store, season)
         snapshot_key = {
             "crosswalk": crosswalk.snapshot_key(),
             "sleeper": sleeper.snapshot_key(season),
             "espn": espn.snapshot_key(season),
-            "ffc": ffc.snapshot_key(season, teams=league.num_teams),
+            "ffc": ffc.snapshot_key(season, teams=teams),
             "schedule": schedule.snapshot_key(season),
             "injuries": sleeper_players.snapshot_key(),
             "news": espn_news.snapshot_key(),
@@ -219,7 +224,7 @@ class SeasonDataService:
                     refresh=refresh,
                     policy=policy,
                     rebuild=force_rebuild,
-                    teams=league.num_teams,
+                    teams=teams,
                     fetch=self.fetchers.get(source),
                 )
             rows, matched = self.store.source_counts(season, source)
@@ -352,9 +357,16 @@ class SeasonDataService:
         rows = self.store.season_source_state(season, source)
         return rows[0] if rows else None
 
-    def status(self, season: int) -> dict[str, Any]:
+    def status(self, season: int, league_key: str | None = None) -> dict[str, Any]:
         tracked = {row["source"]: row for row in self.store.season_source_state(season)}
-        league = load_league_context(self.store, season)
+        try:
+            stored_league = self.store.league_context(season, league_key)
+            league_state = "ready" if stored_league else "missing"
+            teams = stored_league["num_teams"] if stored_league else config.LEAGUE_NUM_TEAMS
+        except LeagueSelectionUnavailable:
+            stored_league = None
+            league_state = "ambiguous"
+            teams = None
         sources = []
         for source in ALL_SOURCES:
             row_count, match_count = self.store.source_counts(season, source)
@@ -372,7 +384,8 @@ class SeasonDataService:
                     source == "ffc"
                     and bool(row_count)
                     and bool(row)
-                    and row.get("snapshot_key") != ffc.snapshot_key(season, teams=league.num_teams)
+                    and teams is not None
+                    and row.get("snapshot_key") != ffc.snapshot_key(season, teams=teams)
                 )
                 or (
                     source == "injuries"
@@ -406,10 +419,6 @@ class SeasonDataService:
                     "error": row.get("latest_error") if row else None,
                 }
             )
-        try:
-            stored_league = self.store.league_context(season)
-        except LeagueSelectionUnavailable:
-            stored_league = None
         return {
             "version": 1,
             "season": season,
@@ -420,7 +429,7 @@ class SeasonDataService:
             ),
             "sources": sources,
             "league": {
-                "state": "ready" if stored_league else "missing",
+                "state": league_state,
                 "source": stored_league["source"] if stored_league else None,
                 "synced_at": stored_league["synced_at"] if stored_league else None,
             },

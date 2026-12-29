@@ -979,7 +979,8 @@ class Store:
         if configured in keys:
             return configured
         raise LeagueSelectionUnavailable(
-            "More than one league is stored. Set FFB_YAHOO_LEAGUE_KEY to the stored Yahoo key."
+            "More than one league is stored. Set FFB_YAHOO_LEAGUE_KEY to the stored Yahoo key. "
+            f"Stored: {', '.join(keys)}."
         )
 
     def replace_league_state(self, bundle: Any) -> dict[str, int]:

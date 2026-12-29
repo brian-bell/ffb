@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 
+class DeployConfigError extends Error {}
+
 const required = ["TRACKER_API_KEY", "FFB_YAHOO_LEAGUE_KEY"];
 
 function checkConfig(config) {
   if (!Array.isArray(config?.secrets?.required) ||
       !required.every(name => config.secrets.required.includes(name))) {
-    throw new Error("The private deploy config must list TRACKER_API_KEY and FFB_YAHOO_LEAGUE_KEY in secrets.required.");
+    throw new DeployConfigError("The private deploy config must list TRACKER_API_KEY and FFB_YAHOO_LEAGUE_KEY in secrets.required.");
   }
   if (required.some(name => Object.hasOwn(config.vars ?? {}, name))) {
-    throw new Error("Use Worker secrets for the required bindings, not deploy variables.");
+    throw new DeployConfigError("Use Worker secrets for the required bindings, not deploy variables.");
   }
 }
 
@@ -39,14 +41,20 @@ try {
   if (process.argv[2] === "--check-secrets") {
     const bindings = JSON.parse(readFileSync(0, "utf8"));
     if (!Array.isArray(bindings) || !required.every(name => bindings.some(binding => binding.name === name))) {
-      throw new Error("The target Worker must already have TRACKER_API_KEY and FFB_YAHOO_LEAGUE_KEY.");
+      throw new DeployConfigError("The target Worker must already have TRACKER_API_KEY and FFB_YAHOO_LEAGUE_KEY.");
     }
   } else {
-    const config = JSON.parse(readFileSync(process.env.FFB_WRANGLER_CONFIG, "utf8"));
+    const text = readFileSync(process.env.FFB_WRANGLER_CONFIG, "utf8");
+    let config;
+    try {
+      config = JSON.parse(text);
+    } catch {
+      throw new DeployConfigError("The private deploy config must be plain JSON without comments.");
+    }
     checkConfig(config);
     if (process.argv[2] === "--mask") maskDeploymentMetadata(config);
   }
 } catch (error) {
-  console.error(error.constructor === Error && !error.code ? error.message : "Cannot validate private deployment inputs.");
+  console.error(error instanceof DeployConfigError ? error.message : "Cannot validate private deployment inputs.");
   process.exitCode = 1;
 }

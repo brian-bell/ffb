@@ -336,7 +336,7 @@ commands with `--publish`.
 
 `tracker/wrangler.jsonc` is local-only and contains disposable binding IDs.
 Keep the deployment copy next to it as the ignored `tracker/wrangler.private.json`
-so relative paths still resolve. Preserve the existing Worker name, route,
+so relative paths still resolve. The private file must be plain JSON without comments. Preserve the existing Worker name, route,
 KV `BOARD` ID, D1 `DB` ID and migrations directory, asset binding, and settings.
 Keep `upload_source_maps` disabled: Wrangler’s local dry-run map can include
 an absolute checkout path and is not a release artifact.

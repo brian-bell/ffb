@@ -47,6 +47,8 @@ jobs:
         run: npm run typecheck
       - name: Test
         run: npm test
+      - name: Test private deploy configuration
+        run: npm run test:deploy-config
       - name: Scan generated browser assets
         run: |
           npm run build:client
