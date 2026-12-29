@@ -193,7 +193,9 @@ auth, may drift.
   - Stats via `config.ESPN_STAT_MAP` — numeric stat ids decoded to the **same stat
     keys Sleeper uses** for offense, kicking, and defense. Multiple ESPN buckets
     may add into one league category; notably ESPN's 18–21 points-allowed band is
-    deliberately approximated as Yahoo's 14–20 band. Unmapped ids are dropped.
+    deliberately approximated as Yahoo's 14–20 band. ESPN stat 74 is the 50+
+    total; the parser subtracts stat 201 (60+) so `fgm_50p` represents the
+    50–59 remainder and `fgm_60p` is scored separately. Unmapped ids are dropped.
   - Numeric `proTeamId` maps to the canonical MFL-style team code used by the
     crosswalk and defense identity. `src_pts_ppr=None` — ESPN's `appliedTotal` is
     0 in this view, so we score it ourselves.
@@ -422,9 +424,10 @@ depends on FFC's non-exhaustive ADP list for byes.
   the team row, not the skill player. `def_fumbles_forced` maps to `ff`
   (Sleeper's `def_st_ff` alias). Points-allowed bands come from the
   opponent's score; a missing score is omitted and is not a shutout.
-  Preseason rows are skipped. Points are scored later with each league's
-  `ScoringConfig`, so a league that weights turnovers scores them and one
-  that does not still keeps the counts on the stat line.
+  Preseason rows are skipped. Kicker makes of 50–59 and 60+ yards map to
+  `fgm_50p` and `fgm_60p` respectively. `fg_missed` and `pat_missed` map to
+  `fgmiss` and `xpmiss`. Points are scored later with each league's
+  `ScoringConfig`; leagues only score the stats they weight.
 
 ### 7. ESPN news / RSS — headlines for the digest
 

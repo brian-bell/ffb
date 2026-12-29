@@ -68,11 +68,9 @@ ESPN_STAT_MAP = {
     44: "rec_2pt",
     53: "rec",
     72: "fum_lost",
-    # Kicking. ESPN also emits attempts, misses, aggregate FGM, and overlapping
-    # 50-59/60+ splits; keep only this non-overlapping made-FG partition + XP.
-    # ESPN's under-40 bucket maps to one of Yahoo's equal-value three-point
-    # bands so it is counted once without inventing a distance distribution.
-    74: "fgm_50p",
+    # ESPN's under-40 bucket maps to one of the equal-value three-point bands
+    # so it is counted once without inventing a distance distribution.
+    74: "fgm_50p",  # raw 50+ total; ESPN normalization removes the 60+ subset
     77: "fgm_40_49",
     80: "fgm_30_39",
     85: "fgmiss",
@@ -99,8 +97,6 @@ ESPN_STAT_MAP = {
     123: "pts_allow_28_34",
     124: "pts_allow_35p",
     125: "pts_allow_35p",
-    # Non-overlapping 60+ band. 74 remains the combined 50+ bucket; 201 is the
-    # 60+ remainder so a league that scores fgm_60p can use ESPN's split.
     201: "fgm_60p",
 }
 
