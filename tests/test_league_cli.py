@@ -126,3 +126,21 @@ def test_league_sync_uses_explicitly_synced_crosswalk_to_resolve_rosters(tmp_pat
     )
     assert shown.exit_code == 0, shown.output
     assert "Derrick Henry (RB)" in shown.output
+
+
+def test_single_yahoo_league_names_the_setting_and_local_key(tmp_path):
+    """An operator can recover even when there is no other league to choose."""
+    env = {"FFB_DB_PATH": str(tmp_path / "ffb.duckdb")}
+    key = "470.l.999998"
+    yahoo = tmp_path / "yahoo.json"
+    yahoo.write_text(FIXTURE.read_text().replace("1.l.mock-1", key))
+    synced = runner.invoke(app, ["league", "sync", "2024", "--fixture", str(yahoo)], env=env)
+    assert synced.exit_code == 0, synced.output
+    result = runner.invoke(app, ["league", "show", "2024"], env=env)
+    assert result.exit_code == 1
+    assert f"Set FFB_YAHOO_LEAGUE_KEY to yahoo:{key}" in " ".join(result.output.split())
+    configured = runner.invoke(
+        app, ["league", "show", "2024"], env={**env, "FFB_YAHOO_LEAGUE_KEY": f"yahoo:{key}"}
+    )
+    assert configured.exit_code == 0, configured.output
+    assert "Mock League" in configured.output

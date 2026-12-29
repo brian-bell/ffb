@@ -26,11 +26,12 @@ in the environment before running the CLI directly. Load a shell env file with
 
 - Set `FFB_TRACKER_URL` and `FFB_TRACKER_API_KEY` for authenticated tracker calls.
 - Set `FFB_YAHOO_LEAGUE_KEY` to the existing Yahoo key, raw or `yahoo:`-prefixed.
-  This preserves the CLI's flat Yahoo snapshot paths and selects the Yahoo
-  alias when multiple leagues are mirrored. Without a stored configured Yahoo key,
-  unkeyed commands stop if multiple leagues are mirrored. A tracker import can
-  read the Worker's authenticated default and refresh discovers it through
-  `/api/leagues`; set the key for direct CLI use of existing local snapshots.
+  The CLI requires it when selecting a real Yahoo league, even when only one
+  is stored or when you pass `--league`. This preserves existing Yahoo snapshot
+  paths. When several leagues are stored, commands without `--league` select
+  the configured Yahoo league or stop if it is not found. A tracker import
+  can read the Worker's authenticated default; refresh discovers it through
+  `/api/leagues`.
 - Set `FFB_YAHOO_LEAGUE_URL` and `FFB_YAHOO_TEAM_NAME` for browser capture.
   Set `FFB_SLEEPER_LEAGUE_ID` and `FFB_SLEEPER_USER_ID` for the existing Sleeper
   league and user. The aliases do not require publishing the identifiers.

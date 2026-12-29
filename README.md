@@ -77,7 +77,9 @@ Markdown, CSV, and the self-contained `board.json` v1 contract to `exports/`.
 ## League settings
 
 League scoring, roster shape, teams, and current-week rosters can be loaded
-from a validated fixture or the tracker's last accepted bundle:
+from a validated fixture or the tracker's last accepted bundle. For a real Yahoo league,
+see the [private operator setup](docs/operations.md#private-operator-setup) before
+running `league show` or reports.
 
 ```sh
 uv run ffb league sync 2026 --fixture tests/fixtures/yahoo_league_minimal.json

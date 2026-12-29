@@ -541,7 +541,7 @@ def season_unmatched(
 #: in-season command and no command grows a provider-specific body.
 LEAGUE_OPTION_HELP = (
     "Which stored league to read: a provider name (yahoo, sleeper) or a full "
-    "league key. Defaults to the season's only league, else Yahoo."
+    "league key. Defaults to the season's only league, else the one in FFB_YAHOO_LEAGUE_KEY."
 )
 
 
@@ -560,7 +560,11 @@ def _select_league(
     required: bool = True,
     accepts_league: bool = True,
 ) -> str | None:
-    """Resolve a stored key without guessing which league owns flat snapshots."""
+    """Resolve a stored key without guessing which league owns flat snapshots.
+
+    With required=False, a report that needs no roster can run before any league
+    is synced. An explicit --league must still match rather than falling back.
+    """
     keys = store.league_keys(season)
     if not keys:
         if not required and league is None:
@@ -620,7 +624,8 @@ def _select_league(
     ):
         store.close()
         console.print(
-            "[red]Set FFB_YAHOO_LEAGUE_KEY to identify the owner of flat snapshots.[/red]"
+            f"[red]Set FFB_YAHOO_LEAGUE_KEY to {selected}, the Yahoo league stored "
+            f"for {season}, then run this again.[/red]"
         )
         raise typer.Exit(code=1)
     return selected

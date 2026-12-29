@@ -139,7 +139,7 @@ def test_named_reports_and_source_status_work_without_a_default(tmp_path):
         result = runner.invoke(app, ["lineup", "2026", "--league", selection], env=env)
         assert result.exit_code == 1
         assert "FFB_YAHOO_LEAGUE_KEY" in result.output
-        assert "flat snapshots" in result.output
+        assert "yahoo:470.l.999998" in result.output
     assert not cache.has("lineup/yahoo_470.l.999998/2026_week1")
     result = runner.invoke(app, ["ros", "2026", "--league", "yahoo"], env=configured)
     assert result.exit_code == 1
