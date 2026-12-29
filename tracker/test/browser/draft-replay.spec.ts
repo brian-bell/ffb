@@ -43,9 +43,9 @@ test("FFB-21: a browser-local replay import uses the live board client and lates
   await expect(page.locator("[data-replay-start-error]")).toHaveText("Choose a valid draft JSON file.");
   await expect(page.locator("[data-replay]")).toBeHidden();
   await selectFile(JSON.stringify({ ...saved, note: "Unrelated operator note" }));
-  expect(await page.evaluate(() => sessionStorage.getItem("ffb.draftReplay.v1"))).not.toContain("Unrelated operator note");
 
   await expect(page.locator("[data-replay-progress]")).toHaveText("0 / 4 picks replayed");
+  expect(await page.evaluate(() => sessionStorage.getItem("ffb.draftReplay.v1"))).not.toContain("Unrelated operator note");
   await expect(page.locator("[data-list] .rowA").first()).toContainText(fixture.players[0]!.name);
   await page.getByRole("button", { name: "Next saved pick", exact: true }).click();
   await expect(page.locator("[data-list] .rowA").filter({ hasText: picks[0]!.player_name })).toHaveCount(0);
