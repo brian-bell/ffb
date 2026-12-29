@@ -245,7 +245,7 @@ def test_sleeper_lineup_prints_sit_start_with_full_ppr(tmp_path):
 
 
 def test_sleeper_league_state_persists_beside_yahoo(tmp_path):
-    """ffb-ct7.3 made league_* league-keyed, so the sync now writes its own rows."""
+    """#61 made league_* league-keyed, so the sync now writes its own rows."""
     env = _synced(tmp_path)
     store = Store(env["FFB_DB_PATH"])
     try:

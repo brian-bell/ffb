@@ -50,7 +50,7 @@ LEAGUE = Path(__file__).parent / "fixtures" / "sleeper" / "league.json"
     ],
 )
 def test_kicker_priors_score_each_distance_band_and_missed_kick(monkeypatch, player, points):
-    """ffb-o5u: Score two recorded nflverse player weeks using Sleeper's league rules."""
+    """#102: Score two recorded nflverse player weeks using Sleeper's league rules."""
     stats = pl.DataFrame([{"season": 2024, "season_type": "REG", "position": "K", **player}])
     monkeypatch.setattr(nflreadpy, "load_player_stats", lambda **_: stats)
     monkeypatch.setattr(nflreadpy, "load_schedules", lambda **_: pl.DataFrame())

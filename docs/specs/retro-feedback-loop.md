@@ -273,7 +273,7 @@ advice exactly, shrinkage limits, and the snapshot v1→v2 upgrade shim.
 
 ## 6. Phased plan
 
-Each phase is a separate small PR and Beads issue. Nothing user-visible changes
+Each phase is a separate small PR and GitHub issue. Nothing user-visible changes
 until Phase 4.
 
 **Phase 0: stop losing data.** Implemented.
