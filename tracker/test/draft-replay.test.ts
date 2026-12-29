@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { replayState, nextOwnPickCursor } from "../src/draft-replay";
-import { nextPick } from "../src/draft";
 import type { DraftState } from "../src/draft-store";
 
 const teams = [
@@ -10,10 +9,12 @@ const teams = [
 const saved: DraftState = {
   configured: true, draft: { name: "Saved", rounds: 2, team_count: 2 }, teams,
   complete: true, revision: 4, next: null,
-  picks: Array.from({ length: 4 }, (_, i) => ({
-    ...nextPick(teams, 2, i + 1)!, player_key: `p${i}`, player_name: `Player ${i}`,
-    player_pos: "WR", player_team: "BUF", picked_at: "2026-09-06",
-  })),
+  picks: [
+    { overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Other", player_key: "p0", player_name: "Ja’Marr Chase", player_pos: "WR", player_team: "CIN", picked_at: "2026-08-15T18:00:00Z" },
+    { overall_pick: 2, round: 1, round_pick: 2, team_id: 2, team_name: "Alex", player_key: "p1", player_name: "Justin Jefferson", player_pos: "WR", player_team: "MIN", picked_at: "2026-08-15T18:01:00Z" },
+    { overall_pick: 3, round: 2, round_pick: 1, team_id: 2, team_name: "Alex", player_key: "p2", player_name: "Puka Nacua", player_pos: "WR", player_team: "LAR", picked_at: "2026-08-15T18:02:00Z" },
+    { overall_pick: 4, round: 2, round_pick: 2, team_id: 1, team_name: "Other", player_key: "p3", player_name: "CeeDee Lamb", player_pos: "WR", player_team: "DAL", picked_at: "2026-08-15T18:03:00Z" },
+  ],
 };
 
 describe("saved draft replay", () => {

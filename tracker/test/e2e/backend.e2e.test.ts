@@ -312,11 +312,12 @@ describe("generated backend contract", () => {
       mock: { strategy_version: "market-need-v1", variance_preset: "realistic" },
       revision: 0,
       picks: [],
-      next: { overall_pick: 1, team_name: "Alex", is_user: true },
+      next: { overall_pick: 1, team_name: "Your team", is_user: true },
     });
     expect((await api.getDraft()).body).toBe(liveBefore.body);
     expect(await liveTableSnapshot()).toEqual(liveRowsBefore);
 
+    const mockUser = created.json?.teams?.find(team => team.is_user)?.name;
     const mockId = created.json?.mock?.id;
     if (!mockId) throw new Error("created mock did not include an ID");
     const advanced = await api.recordMockPlayer(mockId, mockBoard.players[0]!.key, 0);
@@ -332,7 +333,7 @@ describe("generated backend contract", () => {
         overall_pick: 4,
         round: 2,
         round_pick: 2,
-        team_name: "Alex",
+        team_name: mockUser,
         is_user: true,
       },
     });
@@ -374,7 +375,7 @@ describe("generated backend contract", () => {
       can_undo: false,
       revision: resumed.json!.revision + 1,
       picks: [],
-      next: { overall_pick: 1, team_name: "Alex" },
+      next: { overall_pick: 1, team_name: mockUser },
     });
     expect((await api.getDraft()).body).toBe(liveBefore.body);
     expect(await liveTableSnapshot()).toEqual(liveRowsBefore);
@@ -394,7 +395,7 @@ describe("generated backend contract", () => {
       can_undo: false,
       revision: replayed.json!.revision + 1,
       picks: [],
-      next: { overall_pick: 1, team_name: "Alex" },
+      next: { overall_pick: 1, team_name: mockUser },
     });
     expect((await api.getDraft()).body).toBe(liveBefore.body);
     expect(await liveTableSnapshot()).toEqual(liveRowsBefore);
@@ -448,7 +449,7 @@ describe("generated backend contract", () => {
       )).toBe(true);
       const clock = mockClockState(state.lifecycle!, state.teams!, state.mock!.rounds, state.next ?? null);
       if (state.complete) expect(clock.summary).toBe("Draft complete");
-      else expect(clock.summary).toContain("Alex is on the clock");
+      else expect(clock.summary).toContain(`${mockUser} is on the clock`);
       view = { ...view, searchQuery: "mock" };
     }
 
