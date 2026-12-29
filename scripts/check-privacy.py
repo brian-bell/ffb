@@ -6,6 +6,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 
 RULES = {
     "personal-path": r"/(?:Users|home)/[a-z][\w.-]+/",
@@ -51,7 +52,7 @@ def private_path(path: pathlib.PurePath) -> bool:
         or path.name.startswith("wrangler.private.")
         or path.suffix in {".duckdb", ".sqlite", ".db"}
         or (
-            path.parent == pathlib.PurePath("drafts")
+            path.parent.name == "drafts"
             and path.suffix == ".json"
             and path.name != "example-2026.json"
         )
@@ -70,6 +71,17 @@ def findings(name: str, data: bytes) -> list[str]:
     return found
 
 
+def generated_entries(paths: list[pathlib.Path]) -> Iterator[tuple[str, bytes]]:
+    cwd = pathlib.Path.cwd().resolve()
+    for path in paths:
+        root = path.resolve()
+        # Keep asset subdirectories without reporting an external checkout path.
+        anchor = cwd if root.is_relative_to(cwd) and root != cwd else root.parent
+        for file in root.rglob("*") if root.is_dir() else [root]:
+            if file.is_file() and not file.is_symlink():
+                yield file.relative_to(anchor).as_posix(), file.read_bytes()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -80,21 +92,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     if args.paths:
-        paths = (
-            file for path in args.paths for file in (path.rglob("*") if path.is_dir() else [path])
-        )
-        entries = (
-            (
-                str(
-                    file.relative_to(pathlib.Path.cwd())
-                    if file.is_relative_to(pathlib.Path.cwd())
-                    else file.name
-                ),
-                file.read_bytes(),
-            )
-            for file in paths
-            if file.is_file() and not file.is_symlink()
-        )
+        entries = generated_entries(args.paths)
     else:
         names = (
             git("ls-tree", "-r", "--name-only", "-z", "HEAD")
