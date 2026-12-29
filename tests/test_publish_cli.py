@@ -306,7 +306,7 @@ def test_league_sync_from_tracker_is_exclusive_and_needs_config(tmp_path, monkey
 
 
 def test_tracker_sync_checks_the_configured_yahoo_partition(tmp_path, monkeypatch):
-    """FFB-21: a private Yahoo selection cannot ingest a different league."""
+    """a private Yahoo selection cannot ingest a different league."""
     key = "470.l.999998"
     env = _tracker({"FFB_DB_PATH": str(tmp_path / "ffb.duckdb"), "FFB_YAHOO_LEAGUE_KEY": key})
     fixture = FIXTURE.read_text()

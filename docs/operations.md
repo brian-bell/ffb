@@ -27,7 +27,8 @@ in the environment before running the CLI directly. Load a shell env file with
 - Set `FFB_TRACKER_URL` and `FFB_TRACKER_API_KEY` for authenticated tracker calls.
 - Set `FFB_YAHOO_LEAGUE_KEY` to the existing Yahoo key, raw or `yahoo:`-prefixed.
   This preserves the CLI's flat Yahoo snapshot paths and selects the Yahoo
-  alias when multiple leagues are mirrored. Without it, a tracker import can
+  alias when multiple leagues are mirrored. Without a stored configured Yahoo key,
+  unkeyed commands stop if multiple leagues are mirrored. A tracker import can
   read the Worker's authenticated default and refresh discovers it through
   `/api/leagues`; set the key for direct CLI use of existing local snapshots.
 - Set `FFB_YAHOO_LEAGUE_URL` and `FFB_YAHOO_TEAM_NAME` for browser capture.
@@ -308,8 +309,9 @@ the third-source evaluation are in
 [retro-feedback-loop.md](specs/retro-feedback-loop.md).
 
 `ffb calibrate waivers SEASON --week N` grades free agents from those priors.
-It defaults to `sleeper:1000000000000000042` and exits 1 for Yahoo. It needs
-that season's snapshots and Sleeper scoring in the store.
+It defaults to the league selected by `FFB_SLEEPER_LEAGUE_ID`. With no setting,
+pass `--league` with a full Sleeper key. Yahoo is not supported. This needs
+that season’s snapshots and Sleeper scoring in the store.
 
 ## Local tracker
 
@@ -340,13 +342,17 @@ Keep `upload_source_maps` disabled: Wrangler’s local dry-run map can include
 an absolute checkout path and is not a release artifact.
 Provision `FFB_YAHOO_LEAGUE_KEY` as a Worker secret with the exact existing Yahoo
 key so Wrangler does not print it as a deploy variable. Keep `TRACKER_API_KEY`
-provisioned as a Worker secret too. Neither value belongs in deploy JSON.
+provisioned as a Worker secret too. Neither value belongs in deploy JSON. Add
+`"secrets": {"required": ["TRACKER_API_KEY", "FFB_YAHOO_LEAGUE_KEY"]}` to the
+private config. `make deploy-app` checks those secret names before migrations,
+and Wrangler also requires them when deploying.
 
 Set `FFB_WRANGLER_CONFIG` to the private file's absolute path for Make. For the
 release workflow, set the protected `FFB_WRANGLER_CONFIG_JSON` GitHub secret to
 that private JSON (without comments), alongside `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID`. It is materialized only on the runner and is not
-packaged as a public asset. Provision and verify those inputs before creating
+packaged as a public asset. The workflow registers the deployment route, zone,
+and KV/D1 identifiers for masking before running Wrangler. Provision and verify those inputs before creating
 a release; do not run the release workflow to test this configuration.
 
 ## Deploying

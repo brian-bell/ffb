@@ -359,7 +359,7 @@ describe("lineupCardRows", () => {
       sit: [player("Trevor Lawrence", "QB", 16.9), player("Zack Moss", "RB", 8.0)],
       close_calls: [
         { name: "Trevor Lawrence", points: 16.9, versus: "Jared Goff", slot: "QB", delta: 0.1 },
-        { name: "Wan'Dale Robinson", points: 11.0, versus: "Alex Thomas Jr.", slot: "W/R/T", delta: 0.4 },
+        { name: "Wan'Dale Robinson", points: 11.0, versus: "Brian Thomas Jr.", slot: "W/R/T", delta: 0.4 },
         { name: "Tyjae Spears", points: 9.0, versus: "Derrick Henry", slot: "RB", delta: 1.2 },
       ],
     }));

@@ -25,6 +25,7 @@ def _refresh(
     inseason: dict | None = None,
     default_league: str | None = YAHOO_KEY,
     explicit_yahoo: str | None = None,
+    uv_output: str = "",
 ) -> subprocess.CompletedProcess[str]:
     """Run a copy of the script (or ``make refresh``) with fake curl and uv.
 
@@ -54,7 +55,8 @@ def _refresh(
     )
     uv = bin_dir / "uv"
     uv.write_text(
-        f'#!/usr/bin/env bash\nshift 3\necho "$*" >>"{tmp_path}/uv.log"\nexit {uv_exit}\n'
+        f'#!/usr/bin/env bash\nshift 3\necho "$*" >>"{tmp_path}/uv.log"\n'
+        f'printf "%s\\n" "$FFB_TEST_UV_OUTPUT"\nexit {uv_exit}\n'
     )
     for fake in (curl, uv):
         fake.chmod(0o755)
@@ -67,6 +69,7 @@ def _refresh(
         "FFB_SLEEPER_LEAGUE_ID": "42",
         "FFB_SLEEPER_USER_ID": "7",
         "ANTHROPIC_API_KEY": "x",
+        "FFB_TEST_UV_OUTPUT": uv_output,
     }
     if explicit_yahoo is not None:
         env["FFB_YAHOO_LEAGUE_KEY"] = explicit_yahoo
@@ -226,7 +229,7 @@ def test_a_dashboard_larger_than_one_argument_still_prints(tmp_path):
 
 @pytest.mark.parametrize("explicit_yahoo", [None, "470.l.999998"])
 def test_refresh_uses_explicit_or_discovered_yahoo_without_logging_key(tmp_path, explicit_yahoo):
-    """FFB-21: choose the private Yahoo league without printing the directory key."""
+    """choose the private Yahoo league without printing the directory key."""
     selected = "yahoo:470.l.999998"
     result = _refresh(
         tmp_path,
@@ -241,8 +244,23 @@ def test_refresh_uses_explicit_or_discovered_yahoo_without_logging_key(tmp_path,
 
 
 def test_refresh_requires_a_yahoo_default_before_running_cli_steps(tmp_path):
-    """FFB-21: a missing private default must not target a hardcoded league."""
+    """a missing private default must not target a hardcoded league."""
     result = _refresh(tmp_path, [_fresh(SLEEPER_KEY)], default_league=None)
     assert result.returncode == 1
     assert "set FFB_YAHOO_LEAGUE_KEY" in result.stderr
     assert _ran(tmp_path) == []
+
+
+def test_refresh_redacts_configured_ids_from_child_output(tmp_path):
+    """the refresh summary and log omit the configured league key."""
+    result = _refresh(
+        tmp_path,
+        [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)],
+        "--skip-sync",
+        "--yahoo-only",
+        uv_output=f"Synced configured league {YAHOO_KEY}",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Synced configured league [redacted]" in result.stdout
+    log = next((tmp_path / "data" / "refresh-logs").glob("*.log")).read_text()
+    assert YAHOO_KEY not in result.stdout + log + result.stderr

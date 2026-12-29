@@ -21,7 +21,7 @@ from ffb.ingest import (
 from ffb.league_context import load_league_context
 from ffb.snapshot import SnapshotCache, SnapshotPolicy
 from ffb.sources import crosswalk, espn, espn_news, ffc, schedule, sleeper, sleeper_players
-from ffb.store import Store
+from ffb.store import LeagueSelectionUnavailable, Store
 
 log = logging.getLogger(__name__)
 
@@ -406,7 +406,10 @@ class SeasonDataService:
                     "error": row.get("latest_error") if row else None,
                 }
             )
-        stored_league = self.store.league_context(season)
+        try:
+            stored_league = self.store.league_context(season)
+        except LeagueSelectionUnavailable:
+            stored_league = None
         return {
             "version": 1,
             "season": season,

@@ -29,11 +29,13 @@ jobs:
         run: npm ci --prefix tracker
       - name: Materialize private deployment configuration
         env:
+          FFB_WRANGLER_CONFIG: ${{ github.workspace }}/tracker/wrangler.private.json
           FFB_WRANGLER_CONFIG_JSON: ${{ secrets.FFB_WRANGLER_CONFIG_JSON }}
         run: |
           test -n "$FFB_WRANGLER_CONFIG_JSON" || { echo 'Private deploy config is required.' >&2; exit 1; }
           umask 077
-          printf '%s' "$FFB_WRANGLER_CONFIG_JSON" > tracker/wrangler.private.json
+          printf '%s' "$FFB_WRANGLER_CONFIG_JSON" > "$FFB_WRANGLER_CONFIG"
+          node tracker/scripts/private-deploy-config.mjs --mask
       - name: Deploy tracker application
         run: make deploy-app
         env:

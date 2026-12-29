@@ -17,8 +17,10 @@ def test_two_leagues_persist_and_read_back_independently_in_one_season(tmp_path)
     """league_* is keyed by (season, league_key): one sync must not clobber the other."""
     db = tmp_path / "ffb.duckdb"
     env = {"FFB_DB_PATH": str(db)}
+    yahoo = tmp_path / "yahoo_bundle.json"
+    yahoo.write_text(FIXTURE.read_text().replace("1.l.mock-1", "470.l.999998"))
     assert (
-        runner.invoke(app, ["league", "sync", "2024", "--fixture", str(FIXTURE)], env=env).exit_code
+        runner.invoke(app, ["league", "sync", "2024", "--fixture", str(yahoo)], env=env).exit_code
         == 0
     )
 
@@ -31,8 +33,8 @@ def test_two_leagues_persist_and_read_back_independently_in_one_season(tmp_path)
 
     store = Store(db)
     try:
-        assert store.league_keys(2024) == ["sleeper:999", "yahoo:1.l.mock-1"]
-        yahoo_state = store.league_context(2024, "yahoo:1.l.mock-1")
+        assert store.league_keys(2024) == ["sleeper:999", "yahoo:470.l.999998"]
+        yahoo_state = store.league_context(2024, "yahoo:470.l.999998")
         sleeper_state = store.league_context(2024, "sleeper:999")
         assert yahoo_state["name"] == "Mock League"
         assert sleeper_state["name"] == "Sleeper League"
@@ -42,6 +44,17 @@ def test_two_leagues_persist_and_read_back_independently_in_one_season(tmp_path)
         assert yahoo_state["source"] == "fixture"
     finally:
         store.close()
+
+    implicit = runner.invoke(app, ["league", "show", "2024"], env=env)
+    assert implicit.exit_code == 1
+    assert "FFB_YAHOO_LEAGUE_KEY" in implicit.output
+    assert "Sleeper League" not in implicit.output
+    shown = runner.invoke(
+        app, ["league", "show", "2024"], env={**env, "FFB_YAHOO_LEAGUE_KEY": "470.l.999998"}
+    )
+    assert shown.exit_code == 0, shown.output
+    assert "Mock League" in shown.output
+    assert "Sleeper League" not in shown.output
 
 
 def test_league_sync_then_show_displays_persisted_fixture_state(tmp_path):

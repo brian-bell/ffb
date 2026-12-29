@@ -103,7 +103,7 @@ export async function handleLeaguesApi(request: Request, env: LeaguesApiEnv): Pr
         v1Key = name;
         continue;
       }
-      const leagueKey = leagueKeyFromBundleKey(name);
+      const leagueKey = leagueKeyFromBundleKey(name, defaultLeague);
       if (leagueKey !== null && !byLeague.has(leagueKey)) byLeague.set(leagueKey, name);
     }
     cursor = page.list_complete ? undefined : page.cursor;

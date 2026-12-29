@@ -2,6 +2,10 @@
 
 set -u
 
+unset FFB_YAHOO_LEAGUE_KEY FFB_YAHOO_LEAGUE_URL FFB_YAHOO_TEAM_NAME
+unset FFB_SLEEPER_LEAGUE_ID FFB_SLEEPER_USER_ID FFB_TRACKER_URL FFB_TRACKER_API_KEY
+unset FFB_WRANGLER_CONFIG FFB_ENV_FILE
+
 e2e_tmp=$(mktemp -d "${TMPDIR:-/tmp}/ffb-backend-e2e.XXXXXX") || exit 1
 if [ -z "$e2e_tmp" ] || [ ! -d "$e2e_tmp" ]; then
     echo "backend e2e: mktemp did not create a usable directory" >&2

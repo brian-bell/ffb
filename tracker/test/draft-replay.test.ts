@@ -79,7 +79,7 @@ it("validates archives before replay and rejects corrupt session state", () => {
 
 import exampleDraft from "../../drafts/example-2026.json";
 
-it("FFB-21: the fictional ten-team example is a complete snake replay", () => {
+it("the fictional ten-team example is a complete snake replay", () => {
   const saved = parseReplayDraft(exampleDraft);
   expect(saved.teams).toHaveLength(10);
   expect(saved.picks).toHaveLength(20);

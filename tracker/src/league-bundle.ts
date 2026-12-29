@@ -6,7 +6,6 @@
 
 import {
   configuredDefaultLeague,
-  DEFAULT_LEAGUE_KEY,
   type LeagueDefaultsEnv,
   isDefaultLeague,
   leagueSlug,
@@ -17,7 +16,7 @@ import {
 export const LEAGUE_BUNDLE_KEY = "league:bundle:current";
 
 /** v2: one key per league, `league:bundle:{league}:current`. */
-export function leagueBundleKey(leagueKey: string = DEFAULT_LEAGUE_KEY): string {
+export function leagueBundleKey(leagueKey: string): string {
   return `league:bundle:${leagueSlug(leagueKey)}:current`;
 }
 
@@ -32,8 +31,8 @@ export const LEAGUE_BUNDLE_PREFIX = "league:bundle:";
  * percent-encoded (league keys contain a colon), and a key whose slug does not
  * decode is not one we wrote.
  */
-export function leagueKeyFromBundleKey(kvKey: string): string | null {
-  if (kvKey === LEAGUE_BUNDLE_KEY) return DEFAULT_LEAGUE_KEY;
+export function leagueKeyFromBundleKey(kvKey: string, defaultLeague: string | null): string | null {
+  if (kvKey === LEAGUE_BUNDLE_KEY) return defaultLeague;
   if (!kvKey.startsWith(LEAGUE_BUNDLE_PREFIX) || !kvKey.endsWith(":current")) return null;
   const slug = kvKey.slice(LEAGUE_BUNDLE_PREFIX.length, -":current".length);
   if (slug === "" || slug.includes(":")) return null;

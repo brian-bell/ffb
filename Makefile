@@ -36,6 +36,7 @@ export-board:
 
 require-deploy-config:
 	@test -n "$$FFB_WRANGLER_CONFIG" && test -f "$$FFB_WRANGLER_CONFIG" && ! test "$$FFB_WRANGLER_CONFIG" -ef tracker/wrangler.jsonc || { echo 'Set FFB_WRANGLER_CONFIG to your private deployment config.' >&2; exit 1; }
+	@node tracker/scripts/private-deploy-config.mjs
 
 deploy-board: require-deploy-config export-board
 	test -s exports/board.json
@@ -43,6 +44,7 @@ deploy-board: require-deploy-config export-board
 	cd tracker && npx wrangler kv key put --config "$$FFB_WRANGLER_CONFIG" --binding BOARD board:current --path ../exports/board.json --remote --preview false
 
 deploy-app: require-deploy-config check-app
+	@cd tracker && { names=$$(npx wrangler secret list --config "$$FFB_WRANGLER_CONFIG" --format json 2>/dev/null) || { echo "Cannot read the target Worker’s secret names." >&2; exit 1; }; printf '%s' "$$names" | node scripts/private-deploy-config.mjs --check-secrets; }
 	cd tracker && npx wrangler d1 migrations apply DB --config "$$FFB_WRANGLER_CONFIG" --remote
 	$(TRACKER) run build:client
 	cd tracker && npx wrangler deploy --config "$$FFB_WRANGLER_CONFIG"

@@ -16,7 +16,7 @@ RULES = {
     "credential-token": (
         r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|sk-ant-[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\b"
     ),
-    "provider-account-id": r"(?:(?<![\w.])|(?<=%3a))\d{17,20}(?![\w.])",
+    "provider-account-id": r"(?<![\d.])\d{17,20}(?!\d|\.\d)",
     "yahoo-league-key": r"(?<!\d)\d{3}\.l\.\d{3,}\b",
     "yahoo-league-link": r"fantasysports\.yahoo\.com/f1/\d+\b",
     "deploy-resource": (
@@ -29,7 +29,9 @@ RULES = {
     ),
 }
 EXAMPLES = {
-    "provider-account-id": re.compile(r"(?<!\d)(?:10{16}(?:07|42)|20{18})(?!\d)"),
+    "provider-account-id": re.compile(
+        r"(?<!\d)(?:10{16}(?:07|42)|20{18})(?!\d)|(?<=sha256:)[0-9a-f]{64}\b"
+    ),
     "yahoo-league-key": re.compile(r"(?<!\d)(?:461\.l\.999999|470\.l\.99999[89])\b"),
     "deploy-resource": re.compile(r"\b0{32}\b|\b00000000-0000-0000-0000-000000000000\b"),
 }
@@ -52,9 +54,9 @@ def private_path(path: pathlib.PurePath) -> bool:
         or path.name.startswith("wrangler.private.")
         or path.suffix in {".duckdb", ".sqlite", ".db"}
         or (
-            path.parent.name == "drafts"
+            "drafts" in path.parts[:-1]
             and path.suffix == ".json"
-            and path.name != "example-2026.json"
+            and path.parts[-2:] != ("drafts", "example-2026.json")
         )
     )
 
@@ -77,9 +79,13 @@ def generated_entries(paths: list[pathlib.Path]) -> Iterator[tuple[str, bytes]]:
         root = path.resolve()
         # Keep asset subdirectories without reporting an external checkout path.
         anchor = cwd if root.is_relative_to(cwd) and root != cwd else root.parent
+        found = False
         for file in root.rglob("*") if root.is_dir() else [root]:
             if file.is_file() and not file.is_symlink():
+                found = True
                 yield file.relative_to(anchor).as_posix(), file.read_bytes()
+        if not found:
+            raise ValueError("A requested scan path is missing or contains no files.")
 
 
 def main() -> int:
@@ -107,15 +113,22 @@ def main() -> int:
         )
     count = 0
     failed = False
-    for name, data in entries:
-        count += 1
-        # Filenames are untrusted too; never emit control characters or a matching value.
-        printable = (
-            "<redacted path>" if findings("", name.encode()) or not name.isprintable() else name
-        )
-        for rule in findings(name, data):
-            print(f"{printable}: {rule}", file=sys.stderr)
-            failed = True
+    try:
+        for name, data in entries:
+            count += 1
+            # Filenames are untrusted too; never emit control characters or a matching value.
+            printable = (
+                "<redacted path>" if findings("", name.encode()) or not name.isprintable() else name
+            )
+            for rule in findings(name, data):
+                print(f"{printable}: {rule}", file=sys.stderr)
+                failed = True
+    except (OSError, ValueError):
+        print("Privacy scan: a requested path is missing, empty or unreadable.", file=sys.stderr)
+        return 1
+    if not count:
+        print("Privacy scan: no files to inspect.", file=sys.stderr)
+        return 1
     print(f"Privacy scan: {count} files, {'blocked' if failed else 'clear'}.")
     return int(failed)
 

@@ -4,7 +4,7 @@
 // renders, then stores the body verbatim under inseason:v1:{season}:{kind}:{week}.
 // The tracker never computes a report — it only stores and serves them.
 
-import { DEFAULT_LEAGUE_KEY, isDefaultLeague, leagueSlug } from "./league-keys";
+import { isDefaultLeague, leagueSlug } from "./league-keys";
 
 export const INSEASON_KEY_PREFIX = "inseason:v1:";
 export const INSEASON_KEY_PREFIX_V2 = "inseason:v2:";
@@ -205,7 +205,7 @@ export function inseasonKeyV1(season: number, kind: InseasonKind, week: number):
 export function inseasonPrefix(
   season: number,
   kind: InseasonKind,
-  leagueKey: string = DEFAULT_LEAGUE_KEY,
+  leagueKey: string,
 ): string {
   return `${INSEASON_KEY_PREFIX_V2}${season}:${leagueSlug(leagueKey)}:${kind}:`;
 }
@@ -214,7 +214,7 @@ export function inseasonKey(
   season: number,
   kind: InseasonKind,
   week: number,
-  leagueKey: string = DEFAULT_LEAGUE_KEY,
+  leagueKey: string,
 ): string {
   return `${inseasonPrefix(season, kind, leagueKey)}${week}`;
 }
@@ -229,8 +229,8 @@ export function weekFromKey(
   key: string,
   season: number,
   kind: InseasonKind,
-  leagueKey: string = DEFAULT_LEAGUE_KEY,
-  defaultLeague: string | null = DEFAULT_LEAGUE_KEY,
+  leagueKey: string,
+  defaultLeague: string | null,
 ): number | null {
   const prefixes = [inseasonPrefix(season, kind, leagueKey)];
   if (isDefaultLeague(leagueKey, defaultLeague)) prefixes.push(inseasonPrefixV1(season, kind));

@@ -300,7 +300,7 @@ describe("Worker /api/actuals", () => {
     expect(await named.json()).toMatchObject({ key: actualsKey(2024, 1, stale) });
   });
 
-  it("FFB-21: serves legacy actuals to their historical Yahoo key but not another league", async () => {
+  it("serves legacy actuals to their historical Yahoo key but not another league", async () => {
     const historicalKey = "461.l.999999";
     const historical = { ...fixture, source: "yahoo", league: {
       ...fixtureJson.league, league_key: historicalKey, league_id: "999999",
@@ -331,7 +331,7 @@ describe("Worker /api/actuals", () => {
 
 describe("actualsReadKeys", () => {
   it("falls back to v1 only for Yahoo leagues", () => {
-    expect(actualsReadKeys(2026, 2)).toEqual([
+    expect(actualsReadKeys(2026, 2, DEFAULT_LEAGUE_KEY)).toEqual([
       actualsKey(2026, 2, DEFAULT_LEAGUE_KEY),
       actualsKeyV1(2026, 2),
     ]);

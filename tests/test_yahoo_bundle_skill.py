@@ -316,3 +316,14 @@ def test_hash_and_length_are_required(tmp_path):
     path, _, _ = _export(_capture(), tmp_path)
     with pytest.raises(SystemExit):
         bb.main([str(path), "--season=2026", f"--out={tmp_path / 'b.json'}"])
+
+
+def test_builder_rejects_a_capture_for_a_different_configured_yahoo_league(tmp_path, capsys):
+    """validated capture bytes cannot select a different private league."""
+    path, digest, size = _export(_capture(), tmp_path)
+    code, output = _main(path, digest, size, tmp_path, league_key="yahoo:470.l.999998")
+    assert code == 1
+    assert not output.exists()
+    error = capsys.readouterr().err
+    assert "does not match the configured Yahoo league" in error
+    assert "999998" not in error

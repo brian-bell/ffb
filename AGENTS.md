@@ -148,10 +148,12 @@ Command:    lineup/digest/retro/ros/waivers --publish → POST /api/inseason →
 ## Verification
 
 Run the smallest relevant tests first, then the broader gates proportional to
-risk. CI runs:
+risk. After staging and before committing, run `python3 scripts/check-privacy.py`
+to scan the index. Fix any flagged path or rule without copying the matched data.
+CI runs:
 
-- `uv sync --frozen`, Ruff check/format check, and pytest;
-- tracker `npm ci`, typecheck, Vitest, and Chromium viewport tests;
+- a committed-tree privacy scan, `uv sync --frozen`, Ruff check/format check, and pytest;
+- tracker `npm ci`, typecheck, Vitest, generated browser-asset privacy scan, and Chromium viewport tests;
 - `make test-backend-e2e` across the Python/Worker boundary.
 
 Report commands and results, including checks that could not run. Before

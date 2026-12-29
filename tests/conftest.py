@@ -14,6 +14,22 @@ FIXTURE = Path(__file__).parent / "fixtures" / "sleeper_projections_sample.json"
 XWALK_FIXTURE = Path(__file__).parent / "fixtures" / "ff_playerids_sample.json"
 
 
+@pytest.fixture(autouse=True)
+def isolate_operator_configuration(monkeypatch):
+    for name in (
+        "FFB_YAHOO_LEAGUE_KEY",
+        "FFB_YAHOO_LEAGUE_URL",
+        "FFB_YAHOO_TEAM_NAME",
+        "FFB_SLEEPER_LEAGUE_ID",
+        "FFB_SLEEPER_USER_ID",
+        "FFB_TRACKER_URL",
+        "FFB_TRACKER_API_KEY",
+        "FFB_WRANGLER_CONFIG",
+        "FFB_ENV_FILE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def sample_rows():
     return parse_projections(json.loads(FIXTURE.read_text()))

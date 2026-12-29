@@ -944,3 +944,12 @@ def test_retro_grades_a_bye_user_team_with_no_opponent():
     assert retro["started_total"] == 2.0
     assert retro["recommended_total"] == 24.0
     assert retro["matchup"] is None
+
+
+def test_private_yahoo_setting_selects_the_flat_legacy_snapshot_owner(monkeypatch):
+    """The same stored Yahoo key keeps its original flat paths when configured."""
+    key = "yahoo:470.l.999998"
+    assert lineup_snapshot_key(2026, 6, key) == "lineup/yahoo_470.l.999998/2026_week6"
+    monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", "470.l.999998")
+    assert lineup_snapshot_key(2026, 6, key) == "lineup/2026_week6"
+    assert actuals_snapshot_key(2026, 6, key) == "actuals/2026_week6"

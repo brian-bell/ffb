@@ -372,7 +372,8 @@ free-agent grading. A third projection source was evaluated and not wired.
   returns no usable rows.
 - Free agents: `ffb calibrate waivers SEASON --week N` grades prior facts
   with no fantasy `team_key`, after the same kickoff selection. The default
-  league is `sleeper:1000000000000000042`. It does not publish. Yahoo free
+  league comes from `FFB_SLEEPER_LEAGUE_ID`; pass a full Sleeper key if unset.
+  It does not publish. Yahoo free
   agents are not graded. Rostered ledger rows are not graded.
 
 Third projection source, evaluated 2026-10-14 and not wired:

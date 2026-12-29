@@ -10,7 +10,7 @@
 // v1 blob is Yahoo's, whatever that season's game key. The v1 prefix
 // namespaces that legacy key, not the payload schema.
 
-import { DEFAULT_LEAGUE_KEY, leagueSlug, namespacedLeagueKey } from "./league-keys";
+import { leagueSlug, namespacedLeagueKey } from "./league-keys";
 
 export const ACTUALS_KEY_PREFIX = "actuals:v1:";
 export const ACTUALS_KEY_PREFIX_V2 = "actuals:v2:";
@@ -58,7 +58,7 @@ export type ParseActualsResult =
   | { ok: true; bundle: WeeklyActualsBundle }
   | { ok: false; message: string };
 
-/** Unpartitioned key. Holds Yahoo Harbor League actuals written before the rekey. */
+/** Unpartitioned key. Holds default Yahoo league actuals written before the rekey. */
 export function actualsKeyV1(season: number, week: number): string {
   return `${ACTUALS_KEY_PREFIX}${season}:${week}`;
 }
@@ -67,7 +67,7 @@ export function actualsKeyV1(season: number, week: number): string {
 export function actualsKey(
   season: number,
   week: number,
-  leagueKey: string = DEFAULT_LEAGUE_KEY,
+  leagueKey: string,
 ): string {
   return `${ACTUALS_KEY_PREFIX_V2}${season}:${leagueSlug(leagueKey)}:${week}`;
 }
@@ -84,7 +84,7 @@ export function actualsLeagueKey(bundle: Pick<WeeklyActualsBundle, "source" | "l
 export function actualsReadKeys(
   season: number,
   week: number,
-  leagueKey: string = DEFAULT_LEAGUE_KEY,
+  leagueKey: string,
 ): string[] {
   const keys = [actualsKey(season, week, leagueKey)];
   if (leagueKey.startsWith("yahoo:")) keys.push(actualsKeyV1(season, week));

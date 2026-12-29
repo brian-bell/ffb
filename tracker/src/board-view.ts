@@ -72,7 +72,7 @@ export function boardNoticeHtml(driftVersion: unknown | null, malformed = false)
     return (
       '<div class="notice"><b>Board format changed.</b>' +
       `This tracker renders v${BOARD_VERSION}, but the board is v${esc(driftVersion)}. ` +
-      "Redeploy the tracker (<code>npm run deploy</code>) to match the new contract.</div>"
+      "Redeploy the tracker (<code>make deploy-app</code>) to match the new contract.</div>"
     );
   }
   if (malformed) {

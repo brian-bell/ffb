@@ -165,13 +165,12 @@ that a `yahoo` bundle outside the default league is refused (400) unless
 `?league=` names it, so a stale game key cannot land where a plain GET never
 reads.
 `GET /api/actuals?season=&week=&league=` reads that slot. Omitting `league`
-means the default league, configured Yahoo league.
+selects the configured Yahoo league.
 
-Writes never touch the old unpartitioned key. Reads of any `yahoo:` league
-fall back to `actuals:v1:{season}:{week}` when the v2 key is empty, so blobs
-posted before the rekey (only fixture/yahoo sources were accepted then) still
-grade Yahoo retro, whatever that season's game key. A Sleeper league does not
-fall back, and must never be served Yahoo's blob. Live scores never belong in git.
+Writes never touch the old unpartitioned key. When v2 is missing, the default
+Yahoo league may read `actuals:v1:{season}:{week}`. An explicit historical Yahoo
+key may also read it if the legacy bundle itself names that league. Sleeper
+never reads a Yahoo blob. Live scores never belong in Git.
 
 The tracker does not import Python; `ffb retro` consumes a local snapshot,
 `--fixture`, or `--from-matchups` (Sleeper only: the cached `/matchups`

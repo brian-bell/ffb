@@ -1,3 +1,4 @@
+import { DEFAULT_LEAGUE_KEY } from "../src/league-keys";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SELF, env } from "cloudflare:test";
 import { ACTUALS_KEY_PREFIX, ACTUALS_KEY_PREFIX_V2, actualsKey } from "../src/actuals";
@@ -190,27 +191,27 @@ describe("parseEnvelope", () => {
 describe("inseason keys", () => {
   it("encodes season, league, kind, and week and decodes only its own prefix", () => {
     const yahoo = "inseason:v2:2026:yahoo%3A470.l.999999:retro:3";
-    expect(inseasonKey(2026, "retro", 3)).toBe(yahoo);
-    expect(weekFromKey(yahoo, 2026, "retro")).toBe(3);
-    expect(weekFromKey(yahoo.replace(":3", ":03"), 2026, "retro")).toBeNull();
-    expect(weekFromKey(yahoo.replace("retro", "lineup"), 2026, "retro")).toBeNull();
-    expect(weekFromKey(yahoo.replace("2026", "2025"), 2026, "retro")).toBeNull();
+    expect(inseasonKey(2026, "retro", 3, DEFAULT_LEAGUE_KEY)).toBe(yahoo);
+    expect(weekFromKey(yahoo, 2026, "retro", DEFAULT_LEAGUE_KEY, DEFAULT_LEAGUE_KEY)).toBe(3);
+    expect(weekFromKey(yahoo.replace(":3", ":03"), 2026, "retro", DEFAULT_LEAGUE_KEY, DEFAULT_LEAGUE_KEY)).toBeNull();
+    expect(weekFromKey(yahoo.replace("retro", "lineup"), 2026, "retro", DEFAULT_LEAGUE_KEY, DEFAULT_LEAGUE_KEY)).toBeNull();
+    expect(weekFromKey(yahoo.replace("2026", "2025"), 2026, "retro", DEFAULT_LEAGUE_KEY, DEFAULT_LEAGUE_KEY)).toBeNull();
   });
 
   it("gives each league its own key and never lets one decode another's", () => {
     const sleeper = inseasonKey(2026, "retro", 3, "sleeper:1000000000000000042");
     expect(sleeper).toBe("inseason:v2:2026:sleeper%3A1000000000000000042:retro:3");
-    expect(sleeper).not.toBe(inseasonKey(2026, "retro", 3));
-    expect(weekFromKey(sleeper, 2026, "retro")).toBeNull();
-    expect(weekFromKey(inseasonKey(2026, "retro", 3), 2026, "retro", "sleeper:1000000000000000042"))
+    expect(sleeper).not.toBe(inseasonKey(2026, "retro", 3, DEFAULT_LEAGUE_KEY));
+    expect(weekFromKey(sleeper, 2026, "retro", DEFAULT_LEAGUE_KEY, DEFAULT_LEAGUE_KEY)).toBeNull();
+    expect(weekFromKey(inseasonKey(2026, "retro", 3, DEFAULT_LEAGUE_KEY), 2026, "retro", "sleeper:1000000000000000042", DEFAULT_LEAGUE_KEY))
       .toBeNull();
   });
 
   it("still decodes v1 keys for the default league during the dual-read window", () => {
-    expect(weekFromKey("inseason:v1:2026:retro:3", 2026, "retro")).toBe(3);
+    expect(weekFromKey("inseason:v1:2026:retro:3", 2026, "retro", DEFAULT_LEAGUE_KEY, DEFAULT_LEAGUE_KEY)).toBe(3);
     // ...but a v1 key is not another league's data.
     expect(
-      weekFromKey("inseason:v1:2026:retro:3", 2026, "retro", "sleeper:1000000000000000042"),
+      weekFromKey("inseason:v1:2026:retro:3", 2026, "retro", "sleeper:1000000000000000042", DEFAULT_LEAGUE_KEY),
     ).toBeNull();
   });
 });
@@ -229,7 +230,7 @@ describe("Worker POST /api/inseason/{kind}", () => {
     const get = await SELF.fetch("https://x/api/inseason/lineup", { headers: bearer() });
     expect(get.status).toBe(405);
     expect(get.headers.get("Allow")).toBe("POST");
-    expect(await env.BOARD.get(inseasonKey(2024, "lineup", 1))).toBeNull();
+    expect(await env.BOARD.get(inseasonKey(2024, "lineup", 1, DEFAULT_LEAGUE_KEY))).toBeNull();
   });
 
   it.each(Object.keys(FIXTURES) as Kind[])("stores a valid %s envelope verbatim", async (kind) => {
@@ -241,7 +242,7 @@ describe("Worker POST /api/inseason/{kind}", () => {
       week: 1,
       generated_at: FIXTURES[kind].generated_at,
     });
-    expect(await env.BOARD.get(inseasonKey(2024, kind, 1))).toBe(JSON.stringify(FIXTURES[kind]));
+    expect(await env.BOARD.get(inseasonKey(2024, kind, 1, DEFAULT_LEAGUE_KEY))).toBe(JSON.stringify(FIXTURES[kind]));
   });
 
   it("returns invalid_report for a shape failure or a kind mismatch", async () => {
@@ -254,14 +255,14 @@ describe("Worker POST /api/inseason/{kind}", () => {
     const notJson = await post("lineup", "{not json");
     expect(notJson.status).toBe(400);
     expect(await notJson.json()).toMatchObject({ error: "invalid_json" });
-    expect(await env.BOARD.get(inseasonKey(2024, "lineup", 1))).toBeNull();
+    expect(await env.BOARD.get(inseasonKey(2024, "lineup", 1, DEFAULT_LEAGUE_KEY))).toBeNull();
   });
 
   it("orders stored documents by instant, not by timestamp spelling", async () => {
     expect((await post("ros", { ...rosFixture, generated_at: "2026-09-16T11:06:20+00:00" })).status).toBe(200);
     const equal = await post("ros", rosFixture);
     expect(equal.status).toBe(200);
-    expect(await env.BOARD.get(inseasonKey(2024, "ros", 1))).toBe(JSON.stringify(rosFixture));
+    expect(await env.BOARD.get(inseasonKey(2024, "ros", 1, DEFAULT_LEAGUE_KEY))).toBe(JSON.stringify(rosFixture));
     const older = await post("ros", { ...rosFixture, generated_at: "2026-09-16T11:06:19+00:00" });
     expect(older.status).toBe(409);
   });
@@ -272,13 +273,13 @@ describe("Worker POST /api/inseason/{kind}", () => {
     const stale = await post("ros", older);
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ error: "stale_report" });
-    expect(await env.BOARD.get(inseasonKey(2024, "ros", 1))).toBe(JSON.stringify(rosFixture));
+    expect(await env.BOARD.get(inseasonKey(2024, "ros", 1, DEFAULT_LEAGUE_KEY))).toBe(JSON.stringify(rosFixture));
 
     const equal = await post("ros", rosFixture);
     expect(equal.status).toBe(200);
     const newer = { ...rosFixture, generated_at: "2026-09-16T11:06:21Z" };
     expect((await post("ros", newer)).status).toBe(200);
-    expect(await env.BOARD.get(inseasonKey(2024, "ros", 1))).toBe(JSON.stringify(newer));
+    expect(await env.BOARD.get(inseasonKey(2024, "ros", 1, DEFAULT_LEAGUE_KEY))).toBe(JSON.stringify(newer));
   });
 
   it("rejects a season that differs from the published board", async () => {
@@ -309,7 +310,7 @@ describe("Worker GET /api/inseason", () => {
 
   async function seed(kind: Kind, week: number, overrides: Record<string, unknown> = {}): Promise<void> {
     const envelope = { ...clone(FIXTURES[kind]), week, ...overrides };
-    await env.BOARD.put(inseasonKey(2024, kind, week), JSON.stringify(envelope));
+    await env.BOARD.put(inseasonKey(2024, kind, week, DEFAULT_LEAGUE_KEY), JSON.stringify(envelope));
   }
 
   it("validates query parameters and falls back to the board season", async () => {
@@ -390,7 +391,7 @@ describe("Worker GET /api/inseason", () => {
   });
 
   it("treats an unreadable stored document as absent", async () => {
-    await env.BOARD.put(inseasonKey(2024, "ros", 1), "{not json");
+    await env.BOARD.put(inseasonKey(2024, "ros", 1, DEFAULT_LEAGUE_KEY), "{not json");
     const res = await view("?season=2024&week=1");
     expect(res.status).toBe(200);
     expect(res.body.cards.ros.envelope).toBeNull();
@@ -401,7 +402,7 @@ describe("Worker GET /api/inseason", () => {
     for (const key of ["hindsight_total", "hindsight_started_total", "hindsight_delta", "hindsight_start", "hindsight_sit"]) {
       delete envelope.report[key];
     }
-    await env.BOARD.put(inseasonKey(2024, "retro", 1), JSON.stringify(envelope));
+    await env.BOARD.put(inseasonKey(2024, "retro", 1, DEFAULT_LEAGUE_KEY), JSON.stringify(envelope));
     const week2 = await view("?season=2024&week=2");
     expect(week2.status).toBe(200);
     expect(week2.body.cards.retro.envelope?.week).toBe(1);
@@ -432,7 +433,7 @@ describe("inseason KV rekey: per-league v2 keys with a v1 dual-read window", () 
   it("writes the v2 key and leaves v1 alone", async () => {
     expect((await postFor("lineup", lineupFixture)).status).toBe(200);
     const { season, week } = lineupFixture as { season: number; week: number };
-    expect(await env.BOARD.get(inseasonKey(season, "lineup", week))).not.toBeNull();
+    expect(await env.BOARD.get(inseasonKey(season, "lineup", week, DEFAULT_LEAGUE_KEY))).not.toBeNull();
     expect(await env.BOARD.get(inseasonKeyV1(season, "lineup", week))).toBeNull();
   });
 

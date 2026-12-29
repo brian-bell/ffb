@@ -16,7 +16,7 @@ const picks = [0, 1, 2, 3].map((index) => {
 const saved = { configured: true, complete: true, next: null, revision: 4,
   draft: { name: "Original", rounds: 2, team_count: 2 }, teams, picks };
 
-test("FFB-21: a browser-local replay import uses the live board client and latest board without sending draft writes", async ({ page }) => {
+test("a browser-local replay import uses the live board client and latest board without sending draft writes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("ffb.trackerKey", "test-secret-key"));
   const writes: string[] = [];

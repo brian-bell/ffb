@@ -1,3 +1,4 @@
+import { DEFAULT_LEAGUE_KEY } from "../../src/league-keys";
 import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
 import { BOARD_KEY } from "../../src/board";
@@ -511,7 +512,7 @@ describe("in-season report publish", () => {
       const posted = await api.publishInseason(kind, envelopes[kind]);
       expect(posted.status, `${kind}: ${posted.body}`).toBe(200);
       expect(posted.json).toMatchObject({ kind, season: 2024, week: 1 });
-      expect(await env.BOARD.get(inseasonKey(2024, kind, 1))).toBe(envelopes[kind]);
+      expect(await env.BOARD.get(inseasonKey(2024, kind, 1, DEFAULT_LEAGUE_KEY))).toBe(envelopes[kind]);
       const replay = await api.publishInseason(kind, envelopes[kind]);
       expect(replay.status).toBe(200);
     }

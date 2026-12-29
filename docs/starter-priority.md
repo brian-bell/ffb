@@ -88,7 +88,7 @@ survival(q) = 1 − Φ((next_own_pick − adp) / σ)
 
 For each available player `p`, look at every available player at the same
 position, `p` included, sorted by value now. The cost is the expected best value
-Alex can still take there at the next own pick: the best player if that
+the user can still take there at the next own pick: the best player if that
 player survives, otherwise the next, and so on.
 
 ```text
@@ -98,7 +98,7 @@ score(p) = round(value_now(p) − cost(p), 0.1)
 
 Only players with positive value count. Including `p` is what makes the score
 measure urgency: a player who will certainly last scores about 0 however large
-the drop-off behind that player, because Alex can take someone else now and
+the drop-off behind that player, because the user can take someone else now and
 still get the player later. A player who will certainly be gone scores their
 value minus the best surviving alternative.
 
