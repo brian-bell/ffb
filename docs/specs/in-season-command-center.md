@@ -4,7 +4,7 @@ Status: implemented (MVP, all five delivery slices; waiver card added 2026-10-02
 
 Route: `/command`
 
-Tracking: `ffb-9hp`
+Delivered by: #55
 
 Last updated: 2026-09-13
 
@@ -68,8 +68,8 @@ These were settled during design review on 2026-09-13.
   sync, triggering the LLM.
 - The phone layout (decision 2).
 - New Python computation or new report fields beyond the publish envelope.
-- Scheduling, email delivery, or GitHub Actions (tracked by `ffb-8yi`).
-- Yahoo API access (`ffb-1ct`, closed as unobtainable).
+- Scheduling, email delivery, or GitHub Actions.
+- Yahoo API access (unobtainable; see #94).
 
 ## Publish envelope
 
@@ -393,7 +393,7 @@ Updates: Lineup, News.
 - No Thursday or Monday slate runs. Adding them would replace the snapshot
   again after most of the week's games are played.
 - No daily news run. Digest freshness is 5 days, matched to this cadence.
-- There is no Yahoo API access (`ffb-1ct` closed); the browser-captured bundle
+- There is no Yahoo API access; the browser-captured bundle
   plus `--from-tracker` is the only Yahoo path.
 
 Card-by-card recovery when a badge is not green:
@@ -438,20 +438,20 @@ Each slice is a vertical tracer bullet that ships a working card.
 4. Rest-of-season card and the `ros` week fallback.
 5. Week picker, oldest-source header, and the runbook in `docs/operations.md`.
 
-## Beads fit
+## Related work
 
-| Issue | Fit |
+| Work | Fit |
 | --- | --- |
-| `ffb-yil` 13. LLM news digest | Appears delivered by PR #47 but still open. Close or confirm before slicing. |
-| `ffb-0gi` 14. Snapshot + weekly retro | Appears delivered by PR #48 but still open. Close or confirm; "Tuesday brief opens with a retro" is satisfied by the retro card. |
-| `ffb-8yi` 12. Scheduled runs + email | Owns the cron. The runbook above is its command list; email stays out of scope here. |
-| `ffb-1ct.2` Yahoo OAuth | Closed; no Yahoo API access, so Yahoo league sync stays the browser-captured bundle. |
-| `ffb-qmw` 11. Waiver report | Delivered as the fifth card for Sleeper leagues ([Waivers card](#waivers-card)); Yahoo ranks the Grok-scraped pool ([Yahoo free agents](#yahoo-free-agents)), trending boost on Sleeper trending ingest. |
-| `ffb-oeb` Desktop app experience | Same responsive principles; the command center is not a draft workflow, so track it separately rather than under this epic. |
+| LLM news digest | Delivered by #47; the news card shows it. |
+| Snapshot and weekly retro | Delivered by #48; "Tuesday brief opens with a retro" is satisfied by the retro card. |
+| Scheduled runs and email | The refresh job owns the cadence. The runbook above is its command list; email stays out of scope here. |
+| Yahoo OAuth | No Yahoo API access, so Yahoo league sync stays the browser-captured bundle. |
+| Waiver report | Delivered as the fifth card for Sleeper leagues ([Waivers card](#waivers-card)); Yahoo ranks the Grok-scraped pool ([Yahoo free agents](#yahoo-free-agents)). The Sleeper trending boost is #107. |
+| Desktop app experience (#106) | Same responsive principles; the command center is not a draft workflow, so track it separately rather than under that epic. |
 
 ## Waivers card
 
-Added after the MVP (`ffb-qmw`). `ffb waivers S --league sleeper [--publish]`
+Added after the MVP (#79). `ffb waivers S --league sleeper [--publish]`
 ranks every unrostered player by rest-of-season gain over the weakest starter
 they could replace:
 

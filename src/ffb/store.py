@@ -967,9 +967,8 @@ class Store:
         An explicit key wins. Otherwise the season's only league is unambiguous;
         when several are stored, the configured Yahoo league wins, and failing
         that the most recently synced one, which is what a season-keyed
-        ``league_*`` used to leave behind. This default exists only for callers
-        that predate the selector; ffb-ct7.4 threads ``--league`` through and
-        makes every caller explicit.
+        ``league_*`` used to leave behind. This default serves callers that
+        pass no league key.
         """
         if league_key is not None:
             return league_key

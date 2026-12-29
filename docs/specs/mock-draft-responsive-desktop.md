@@ -4,7 +4,7 @@ Status: implemented
 
 Route: `/mock`
 
-Tracking: `ffb-oeb.9` under the desktop experience epic
+Delivered by: #33, under the desktop experience epic (#106)
 
 Last updated: 2026-08-04
 
@@ -64,12 +64,12 @@ not reinterpret them.
   deployment.
 - Changes to `board.json` v1, D1 tables, Worker API routes, opponent strategy,
   or live-draft data.
-- Persisted mock history. Review (delivered by `ffb-w0y.5`, see “Completed-mock
+- Persisted mock history. Review (delivered by #38, see “Completed-mock
   review”) covers only the most recent completed mock.
 - Persisted CPU decision rationale. The current public mock state does not
   expose it.
 - New keyboard shortcuts. Keyboard-first drafting is tracked separately by
-  `ffb-oeb.3`; this work must still provide correct focus order and visible
+  #112; this work must still provide correct focus order and visible
   focus.
 - Re-ranking, client-side projections, or desktop-only player eligibility.
 
@@ -254,7 +254,7 @@ be removable and must work with both modern `change` events and the test seam.
 | Published board unavailable, no mock | Setup remains visible with league values unavailable | Not rendered | Start disabled until reload succeeds |
 | Authentication failure | Locked overlay; underlying data is inert and obscured | Inert | Re-authenticate |
 
-### Completed-mock review (`ffb-w0y.5`)
+### Completed-mock review (#38)
 
 When the authoritative state reports `lifecycle: "complete"` with a usable
 board, the decision rail becomes a review surface, derived purely from the
@@ -475,5 +475,5 @@ does not by itself require a backend contract rerun.
 5. Add viewport-level browser coverage, then run the existing tracker gates.
 
 Each step should leave `/mock` usable. Domain or API changes discovered during
-implementation require a separate Beads issue rather than expansion of this
+implementation require a separate GitHub issue rather than expansion of this
 responsive slice.

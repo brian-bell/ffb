@@ -86,7 +86,7 @@ def test_translated_stats_score_sensibly(raw):
 
 
 def test_decodes_real_kicker_projection(raw):
-    """ffb-ivw: Fractional distance bands still sum to the provider's total makes."""
+    """#102: Fractional distance bands still sum to the provider's total makes."""
     kicker = next(player for player in raw if player["id"] == 15683)
     provider_fg_total = kicker["stats"][0]["stats"]["83"]
     tucker = parse_projections([kicker], season=2024)[0]
@@ -110,7 +110,7 @@ def test_decodes_real_kicker_projection(raw):
 
 
 def test_overlapping_espn_long_field_goals_score_once(raw):
-    """ffb-ivw: The approved 55- and 60-yard example scores 5 + 6, not 5 + 5 + 6."""
+    """#102: The approved 55- and 60-yard example scores 5 + 6, not 5 + 5 + 6."""
     kicker = next(player for player in raw if player["id"] == 15683)
     kicker["stats"][0]["stats"] = {"74": 2, "201": 1}
     league = FIXTURE.parent / "sleeper" / "league.json"
