@@ -28,8 +28,8 @@ from ffb.outcomes import NOTE_MIXED
 from ffb.predlog import build_prediction_ledger
 from ffb.retro import build_lineup_snapshot, retro_report, shadow_report
 
-YAHOO = "yahoo:470.l.928421"
-SLEEPER = "sleeper:1395854363380965376"
+YAHOO = "yahoo:470.l.999999"
+SLEEPER = "sleeper:1000000000000000042"
 LEAGUES = (YAHOO, SLEEPER)
 
 
@@ -760,7 +760,7 @@ def _advice(players):
         week=3,
         generated_at="2026-10-01T00:00:00Z",
         team_key="t.1",
-        team_name="Brian",
+        team_name="Alex",
         roster_slots=roster,
         players=players,
         report=report,
@@ -774,7 +774,7 @@ def _actuals(players):
         "synced_at": "2026-10-14T12:00:00Z",
         "league": {
             "league_id": "1",
-            "league_key": "470.l.928421",
+            "league_key": "470.l.999999",
             "name": "Test",
             "season": 2026,
             "week": 3,

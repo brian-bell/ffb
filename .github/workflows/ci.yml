@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Check committed content for private data
+        run: python3 scripts/check-privacy.py --head
       - name: Install uv
         uses: astral-sh/setup-uv@v9.0.0
         with:
@@ -45,6 +47,10 @@ jobs:
         run: npm run typecheck
       - name: Test
         run: npm test
+      - name: Scan generated browser assets
+        run: |
+          npm run build:client
+          python3 ../scripts/check-privacy.py public
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Responsive browser test

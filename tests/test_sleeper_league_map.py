@@ -11,7 +11,7 @@ from ffb.league_context import roster_slot_counts
 from ffb.sources import sleeper_league as sl
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sleeper"
-USER_ID = "1395866680286003200"
+USER_ID = "1000000000000000007"
 SYNCED_AT = "2026-09-17T12:00:00Z"
 
 
@@ -112,7 +112,7 @@ def test_is_user_team_is_unique_for_verified_user_id():
     user_teams = [team for team in state.teams if team["is_user_team"]]
     assert len(user_teams) == 1
     assert user_teams[0]["team_id"] == "6"
-    assert user_teams[0]["name"] == "Steelers Nation"
+    assert user_teams[0]["name"] == "Iron City Owls"
     assert user_teams[0]["team_key"] == f"{config.SLEEPER_LEAGUE_KEY}.t.6"
     assert sum(team["is_user_team"] for team in state.teams) == 1
 
@@ -281,7 +281,7 @@ def test_mapped_state_is_a_league_bundle_keyed_by_sleeper_league_and_nfl_state_w
     assert bundle.data["schema_version"] == 2
     assert bundle.league["league_key"] == config.SLEEPER_LEAGUE_KEY
     assert bundle.league["league_id"] == config.SLEEPER_LEAGUE_ID
-    assert bundle.league["name"] == "2026-ff-nyt"
+    assert bundle.league["name"] == "Harbor After Hours"
     assert bundle.league["current_week"] == 2
     assert bundle.league["num_teams"] == 2
     provider = bundle.settings["provider_settings"]

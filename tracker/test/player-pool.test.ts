@@ -15,7 +15,7 @@ describe("player pool", () => {
         overall_pick: 1,
         round: 1,
         round_pick: 1,
-        team_name: "Brian",
+        team_name: "Alex",
         player_key: "one",
         player_name: "Alpha One",
         player_pos: "RB",
@@ -27,7 +27,7 @@ describe("player pool", () => {
       overall_pick: 1,
       round: 1,
       round_pick: 1,
-      team_name: "Brian",
+      team_name: "Alex",
     });
     expect(pool.available.map((player) => player.key)).toEqual(["two", "three"]);
     expect(pool.search("alpha").map((player) => player.key)).toEqual(["two", "three"]);
@@ -46,7 +46,7 @@ describe("player pool", () => {
         overall_pick: 1,
         round: 1,
         round_pick: 1,
-        team_name: "Brian",
+        team_name: "Alex",
         player_key: "canonical:a-brown",
         player_name: "A. Brown",
         player_pos: "WR",
@@ -82,7 +82,7 @@ describe("player pool", () => {
       overall_pick: 1,
       round: 1,
       round_pick: 1,
-      team_name: "Brian",
+      team_name: "Alex",
       player_key: "one",
       player_name: "Alpha One",
       player_pos: "RB",
@@ -105,7 +105,7 @@ describe("player pool", () => {
     })) as Player[];
     const pool = buildPlayerPool(identityPlayers, [
       {
-        overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian",
+        overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex",
         player_key: "manual:bridge", player_name: "Bridge Player", player_pos: "WR", player_team: "PHI",
       },
       {

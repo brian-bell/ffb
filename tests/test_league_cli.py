@@ -52,7 +52,7 @@ def test_league_sync_then_show_displays_persisted_fixture_state(tmp_path):
     shown = runner.invoke(app, ["league", "show", "2024"], env=env)
     assert shown.exit_code == 0, shown.output
     assert "Mock fixture settings" in shown.output
-    for value in ("Mock League", "Passing Yards", "QB", "Brian's Team", "0"):
+    for value in ("Mock League", "Passing Yards", "QB", "Alex's Team", "0"):
         assert value in shown.output
 
 

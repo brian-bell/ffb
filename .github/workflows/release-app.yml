@@ -27,8 +27,19 @@ jobs:
           cache-dependency-path: tracker/package-lock.json
       - name: Install tracker dependencies
         run: npm ci --prefix tracker
+      - name: Materialize private deployment configuration
+        env:
+          FFB_WRANGLER_CONFIG_JSON: ${{ secrets.FFB_WRANGLER_CONFIG_JSON }}
+        run: |
+          test -n "$FFB_WRANGLER_CONFIG_JSON" || { echo 'Private deploy config is required.' >&2; exit 1; }
+          umask 077
+          printf '%s' "$FFB_WRANGLER_CONFIG_JSON" > tracker/wrangler.private.json
       - name: Deploy tracker application
         run: make deploy-app
         env:
+          FFB_WRANGLER_CONFIG: ${{ github.workspace }}/tracker/wrangler.private.json
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Remove private deployment configuration
+        if: always()
+        run: rm -f tracker/wrangler.private.json

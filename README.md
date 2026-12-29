@@ -1,6 +1,6 @@
 # ffb
 
-Personal fantasy-football tooling for Brian's Yahoo league. The Python CLI
+Fantasy-football tooling for Yahoo and Sleeper. The Python CLI
 downloads free projection, ADP, schedule, and identity data; snapshots each raw
 response; stores normalized rows in DuckDB; and produces league-scored rankings
 and a draft board. A separate Cloudflare Worker in `tracker/` consumes the

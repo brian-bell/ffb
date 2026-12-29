@@ -22,7 +22,7 @@
 #
 # Configuration comes from the environment, loaded from .env (or
 # $FFB_ENV_FILE) when present: FFB_TRACKER_URL, FFB_TRACKER_API_KEY,
-# FFB_SLEEPER_LEAGUE_ID, FFB_SLEEPER_USER_ID, optional FFB_YAHOO_LEAGUE_KEY,
+# FFB_SLEEPER_LEAGUE_ID, FFB_SLEEPER_USER_ID, FFB_YAHOO_LEAGUE_KEY (or authenticated discovery),
 # and ANTHROPIC_API_KEY or FFB_ANTHROPIC_API_KEY for the digest narrative.
 # Full CLI output goes to data/refresh-logs/<timestamp>.log; stdout carries
 # only summary lines. Exits non-zero on the first failed command, and 3 when
@@ -55,22 +55,22 @@ ENV_FILE="${FFB_ENV_FILE:-$REPO/.env}"
 # shellcheck source=/dev/null
 if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 for v in FFB_TRACKER_URL FFB_TRACKER_API_KEY FFB_SLEEPER_LEAGUE_ID FFB_SLEEPER_USER_ID; do
-  [ -n "${!v:-}" ] || { echo "error: $v is not set (env or $ENV_FILE)" >&2; exit 1; }
+  [ -n "${!v:-}" ] || { echo "error: $v is not set (environment or private env file)" >&2; exit 1; }
 done
 [ -n "${ANTHROPIC_API_KEY:-}${FFB_ANTHROPIC_API_KEY:-}" ] \
   || echo "warning: no Anthropic key; digests publish without the narrative" >&2
 
-YAHOO_LEAGUE="${FFB_YAHOO_LEAGUE_KEY:-470.l.928421}"
-YAHOO_KEY="yahoo:${YAHOO_LEAGUE#yahoo:}"
 SLEEPER_KEY="sleeper:$FFB_SLEEPER_LEAGUE_ID"
 
 export COLUMNS=200  # keep rich output on one line for the summary filter
 LOG_DIR="$REPO/data/refresh-logs"
+umask 077
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/$(date +%Y%m%d-%H%M%S).log"
 
 api() {  # GET a tracker route; fails on 4xx/5xx
-  curl -fsS -A "$UA" -H "Authorization: Bearer $FFB_TRACKER_API_KEY" "$FFB_TRACKER_URL$1"
+  printf "Authorization: Bearer %s\n" "$FFB_TRACKER_API_KEY" |
+    curl -fs -A "$UA" -H @- "$FFB_TRACKER_URL$1"
 }
 
 state=$(curl -fsS https://api.sleeper.app/v1/state/nfl)
@@ -80,14 +80,29 @@ PREV=$((W - 1))
 echo "season $S week $W  (log: $LOG)"
 
 leagues=$(api /api/leagues) || { echo "error: tracker GET /api/leagues failed" >&2; exit 1; }
-freshness=$(LEAGUES_JSON="$leagues" python3 - "$W" <<'EOF'
-import datetime as dt, json, os, sys
+YAHOO_KEY=$(python3 -c '
+import json, os, re, sys
+key = os.environ.get("FFB_YAHOO_LEAGUE_KEY", "").strip() or json.load(sys.stdin).get("default_league")
+raw = key.strip().removeprefix("yahoo:") if isinstance(key, str) else ""
+if not re.fullmatch(r"[0-9]+\.l\.[0-9]+", raw):
+    sys.exit("error: set FFB_YAHOO_LEAGUE_KEY or configure the tracker Yahoo default")
+print("yahoo:" + raw)
+' <<<"$leagues") || exit 1
+export FFB_YAHOO_LEAGUE_KEY="$YAHOO_KEY"
+freshness=$(python3 - "$W" "$YAHOO_KEY" "$SLEEPER_KEY" 3<<<"$leagues" <<'EOF'
+import datetime as dt, json, sys
 week = int(sys.argv[1])
 today = dt.date.today()  # local date: runs are scheduled in local (ET) time
-for league in json.loads(os.environ["LEAGUES_JSON"])["leagues"]:
+labels = dict(zip(sys.argv[2:], ("Yahoo", "Sleeper")))
+with open(3) as source:
+    leagues = json.load(source)["leagues"]
+for league in leagues:
+    label = labels.get(league["league_key"])
+    if label is None or not league.get("synced_at"):
+        continue
     synced = dt.datetime.fromisoformat(league["synced_at"].replace("Z", "+00:00"))
     fresh = synced.astimezone().date() == today and league["current_week"] == week
-    print(f"bundle {league['league_key']}: week {league['current_week']} "
+    print(f"bundle {label}: week {league['current_week']} "
           f"synced {league['synced_at']} -> {'fresh' if fresh else 'STALE'}")
 EOF
 )
@@ -95,16 +110,38 @@ printf '%s\n' "$freshness"
 # The live Sleeper sync re-posts its bundle unless the tracker's copy is
 # already today's; a missing bundle counts as stale.
 sleeper_push=(--push)
-if grep -q "^bundle $SLEEPER_KEY: .* -> fresh\$" <<<"$freshness"; then sleeper_push=(); fi
+if grep -q "^bundle Sleeper: .* -> fresh\$" <<<"$freshness"; then sleeper_push=(); fi
 # Yahoo cards read the tracker's Yahoo bundle, so a stale one skips them
 # unless --allow-stale; the rerun after a fresh post needs no season sync.
 yahoo_stale=false
-if ! $allow_stale && ! grep -q "^bundle $YAHOO_KEY: .* -> fresh\$" <<<"$freshness"; then
+if ! $allow_stale && ! grep -q "^bundle Yahoo: .* -> fresh\$" <<<"$freshness"; then
   yahoo_stale=true
 fi
 RERUN="make refresh ARGS=\"--skip-sync --yahoo-only --week $W\""
 leagues_run=(yahoo)
 $yahoo_only || leagues_run+=(sleeper)
+
+redact_output() {
+  python3 -c '
+import json, os, sys
+with open(3) as source:
+    directory = json.load(source)
+values = {os.environ.get(name, "") for name in (
+    "FFB_TRACKER_URL", "FFB_TRACKER_API_KEY", "FFB_YAHOO_LEAGUE_KEY",
+    "FFB_SLEEPER_LEAGUE_ID", "FFB_SLEEPER_USER_ID", "FFB_YAHOO_TEAM_NAME",
+    "FFB_YAHOO_LEAGUE_URL", "ANTHROPIC_API_KEY", "FFB_ANTHROPIC_API_KEY",
+)}
+for entry in directory["leagues"]:
+    values.update(entry.get(field) or "" for field in ("league_key", "name", "team_name"))
+for value in tuple(values):
+    if value.startswith(("yahoo:", "sleeper:")):
+        values.add(value.split(":", 1)[1])
+text = sys.stdin.read()
+for value in sorted(values - {""}, key=len, reverse=True):
+    text = text.replace(value, "[redacted]")
+sys.stdout.write(text)
+' 3<<<"$leagues"
+}
 
 # run LABEL ffb-args...: full output to the log, summary lines to stdout.
 run() {
@@ -112,7 +149,10 @@ run() {
   shift
   if $dry; then echo "would run: ffb $*"; return; fi
   echo "== $label: ffb $*" >>"$LOG"
-  if ! out=$(uv run --quiet ffb "$@" 2>&1); then
+  local status=0
+  out=$(uv run --quiet ffb "$@" 2>&1) || status=$?
+  out=$(redact_output <<<"$out")
+  if [ "$status" -ne 0 ]; then
     printf '%s\n' "$out" >>"$LOG"
     echo "FAIL $label: ffb $*"
     printf '%s\n' "$out" | tail -n 15
@@ -130,7 +170,7 @@ yahoo_step() {
   shift
   if ! $yahoo_stale; then run "$label" "$@"
   elif $dry; then echo "would skip: ffb $*"
-  else echo "  [$label] skipped: $YAHOO_KEY bundle is STALE"
+  else echo "  [$label] skipped: Yahoo bundle is STALE"
   fi
 }
 
@@ -171,12 +211,14 @@ dashboards=()
 $yahoo_stale || dashboards+=("$YAHOO_KEY")
 $yahoo_only || dashboards+=("$SLEEPER_KEY")
 for key in ${dashboards[@]+"${dashboards[@]}"}; do
-  view=$(api "/api/inseason?season=$S&week=$W&league=$key") || { echo "error: GET /api/inseason for $key failed" >&2; exit 1; }
+  label=Yahoo
+  [ "$key" != "$SLEEPER_KEY" ] || label=Sleeper
+  view=$(api "/api/inseason?season=$S&week=$W&league=$key") || { echo "error: $label dashboard read failed" >&2; exit 1; }
   # Hand the view over in a file: one env var or argv string is capped at
   # 128 KiB on Linux, and large dashboards overflowed it (exit 126).
   view_file=$(mktemp)
   printf '%s' "$view" >"$view_file"
-  python3 - "$key" "$view_file" <<'EOF'
+  python3 - "$label" "$view_file" <<'EOF'
 import json, sys
 with open(sys.argv[2]) as f:
     view = json.load(f)
@@ -189,6 +231,6 @@ EOF
 done
 
 if $yahoo_stale; then
-  echo "next: $YAHOO_KEY bundle is STALE; run the yahoo-league-bundle skill, then: $RERUN"
+  echo "next: Yahoo bundle is STALE; run the yahoo-league-bundle skill, then: $RERUN"
   $dry || exit 3
 fi

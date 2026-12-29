@@ -86,7 +86,7 @@ describe("renderBoard — position view groups by tier", () => {
 
   it("counts only visible, undrafted players in each tier", () => {
     const oneDrafted = new Map([
-      ["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }],
+      ["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }],
     ]);
 
     expect(renderBoard(board, "RB", { picked: oneDrafted })).toContain("Tier 1 · RB · 1 left");
@@ -94,7 +94,7 @@ describe("renderBoard — position view groups by tier", () => {
 
   it("omits a tier heading when every player in that tier is drafted", () => {
     const tierDrafted = new Map([
-      ["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }],
+      ["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }],
       ["k3", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Opponent" }],
     ]);
     const available = renderBoard(board, "RB", { picked: tierDrafted });
@@ -169,25 +169,25 @@ describe("renderBoard — draft availability", () => {
   });
 
   it("omits picked player keys by default and renders annotated history on request", () => {
-    const picked = new Map([["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }]]);
+    const picked = new Map([["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }]]);
     const available = renderBoard(board, "ALL", { picked });
     expect(available).not.toContain("Christian McCaffrey");
 
     const history = renderBoard(board, "ALL", { picked, mode: "drafted" });
     expect(history).toContain("Christian McCaffrey");
-    expect(history).toContain("1.01 · Brian");
+    expect(history).toContain("1.01 · Alex");
     expect(history).not.toContain("Ja'Marr Chase");
   });
 
   it("uses the persisted round snapshot rather than deriving it from overall pick", () => {
-    const picked = new Map([["k0", { overall_pick: 13, round: 2, round_pick: 1, team_name: "Brian" }]]);
+    const picked = new Map([["k0", { overall_pick: 13, round: 2, round_pick: 1, team_name: "Alex" }]]);
     const history = renderBoard(board, "ALL", { picked, mode: "drafted" });
-    expect(history).toContain("2.01 · Brian");
+    expect(history).toContain("2.01 · Alex");
     expect(history).not.toContain("13.13");
   });
 
   it("keeps drafted rows read-only even when selectable rendering is requested", () => {
-    const picked = new Map([["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }]]);
+    const picked = new Map([["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }]]);
     const history = renderBoard(board, "ALL", { picked, mode: "drafted", selectable: true, selectedKey: "k0" });
 
     expect(history).toContain('<div class="rowA drafted">');
@@ -197,7 +197,7 @@ describe("renderBoard — draft availability", () => {
 
   it("renders Drafted + ALL in reverse draft order with inline tiers", () => {
     const picked = new Map([
-      ["k3", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }],
+      ["k3", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }],
       ["k0", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Opponent" }],
     ]);
     const history = renderBoard(board, "ALL", { picked, mode: "drafted" });
@@ -208,7 +208,7 @@ describe("renderBoard — draft availability", () => {
 
   it("filters Drafted by position with the most recent pick first", () => {
     const picked = new Map([
-      ["k8", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }],
+      ["k8", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }],
       ["k1", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Opponent" }],
       ["k0", { overall_pick: 3, round: 1, round_pick: 3, team_name: "Another" }],
     ]);
@@ -220,7 +220,7 @@ describe("renderBoard — draft availability", () => {
 
   it("never inserts tier dividers into filtered Drafted history", () => {
     const picked = new Map([
-      ["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }],
+      ["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }],
       ["k5", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Opponent" }],
       ["k3", { overall_pick: 3, round: 1, round_pick: 3, team_name: "Another" }],
     ]);
@@ -239,7 +239,7 @@ describe("renderBoard — draft availability", () => {
           overall_pick: 17,
           round: 2,
           round_pick: 5,
-          team_name: "Brian & Co",
+          team_name: "Alex & Co",
           player_key: "manual:17",
           player_name: "Unlisted <Rookie>",
           player_pos: "RB",
@@ -249,7 +249,7 @@ describe("renderBoard — draft availability", () => {
     });
 
     expect(history).toContain("Unlisted &lt;Rookie>");
-    expect(history).toContain("2.05 · Brian &amp; Co");
+    expect(history).toContain("2.05 · Alex &amp; Co");
   });
 
   it("uses the exact drafted board row before an equivalent identity for history metrics", () => {
@@ -270,7 +270,7 @@ describe("renderBoard — draft availability", () => {
         overall_pick: 1,
         round: 1,
         round_pick: 1,
-        team_name: "Brian",
+        team_name: "Alex",
         player_key: fallback.key,
         player_name: fallback.name,
         player_pos: fallback.pos,
@@ -303,7 +303,7 @@ describe("renderBoard — draft availability", () => {
           overall_pick: 7,
           round: 1,
           round_pick: 7,
-          team_name: "Brian",
+          team_name: "Alex",
           player_key: "manual:ambiguous",
           player_name: canonical.name,
           player_pos: canonical.pos,
@@ -359,7 +359,7 @@ describe("renderBoard — windowed rendering", () => {
   });
 
   it("fills the window with available players only — picks don't consume slots", () => {
-    const picked = new Map([["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }]]);
+    const picked = new Map([["k0", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }]]);
     const html = renderBoard(board, "ALL", { picked, window: { limit: 2 } });
 
     expect(html).not.toContain("Christian McCaffrey");
@@ -385,7 +385,7 @@ describe("renderBoard — windowed rendering", () => {
       overall_pick: i + 1,
       round: 1,
       round_pick: i + 1,
-      team_name: "Brian",
+      team_name: "Alex",
       player_key: player.key,
       player_name: player.name,
       player_pos: player.pos,
@@ -451,8 +451,8 @@ describe("renderBoard — starter priority", () => {
     expect(renderBoard(board, "ALL", { ...priority, searchResults }))
       .toBe(renderBoard(board, "ALL", { searchResults }));
     const picked = new Map([
-      ["k0", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Brian" }],
-      ["k2", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }],
+      ["k0", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Alex" }],
+      ["k2", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }],
     ]);
     expect(renderBoard(board, "ALL", { ...priority, picked, mode: "drafted" }))
       .toBe(renderBoard(board, "ALL", { picked, mode: "drafted" }));
@@ -495,7 +495,7 @@ describe("renderBoard — projected points", () => {
 
   it("shows unavailable points for an off-board history pick", () => {
     const html = renderBoard(board, "ALL", { mode: "drafted", draftPicks: [{
-      overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian", player_key: "manual:new",
+      overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex", player_key: "manual:new",
       player_name: "New player", player_pos: "WR", player_team: null,
     }] });
     expect(html).toContain('Projected points unavailable');

@@ -156,7 +156,7 @@ def test_retro_compares_advice_to_actuals_fixture(tmp_path):
     assert result.exit_code == 0, result.output
     output = " ".join(result.output.split())
     assert "Week 1 retro" in result.output
-    assert "Brian's Team" in result.output
+    assert "Alex's Team" in result.output
     assert "Recommended 46.5" in output
     assert "Started 25.5" in output
     assert "Δ +21.0" in output
@@ -422,7 +422,7 @@ def _capture_render(monkeypatch, report):
 def _retro_render(**changes):
     report = {
         "week": 1,
-        "team_name": "Brian's Team",
+        "team_name": "Alex's Team",
         "recommended_total": 10.0,
         "started_total": 10.0,
         "delta": 0.0,

@@ -56,7 +56,7 @@ function inseasonView(week = 2) {
 }
 const teams = Array.from({ length: board.num_teams }, (_, draftSlot) => ({
   id: draftSlot + 1,
-  name: draftSlot === 0 ? "Brian" : `CPU ${draftSlot + 1}`,
+  name: draftSlot === 0 ? "Alex" : `CPU ${draftSlot + 1}`,
   draft_slot: draftSlot,
   is_user: draftSlot === 0,
 }));
@@ -69,7 +69,7 @@ function nextUserPick(overallPick = 1) {
     round: overallPick === 1 ? 1 : 2,
     round_pick: overallPick === 1 ? 1 : board.num_teams,
     team_id: 1,
-    team_name: "Brian",
+    team_name: "Alex",
     is_user: true,
     direction: overallPick === 1 ? "forward" : "reverse",
   };

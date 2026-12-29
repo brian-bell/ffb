@@ -12,7 +12,7 @@ function pick(overrides: Partial<MockPick> & Pick<MockPick, "overall_pick" | "dr
   return {
     round,
     round_pick: ((overrides.overall_pick - 1) % 2) + 1,
-    team_name: overrides.draft_slot === 1 ? "Brian" : "CPU 1",
+    team_name: overrides.draft_slot === 1 ? "Alex" : "CPU 1",
     player_key: `p${overrides.overall_pick}`,
     player_name: `Player ${overrides.overall_pick}`,
     player_pos: "RB",
@@ -24,7 +24,7 @@ function pick(overrides: Partial<MockPick> & Pick<MockPick, "overall_pick" | "dr
 
 const teams = [
   { id: 1, name: "CPU 1", draft_slot: 0, is_user: false },
-  { id: 2, name: "Brian", draft_slot: 1, is_user: true },
+  { id: 2, name: "Alex", draft_slot: 1, is_user: true },
 ];
 
 const completedState: MockState = {
@@ -66,8 +66,8 @@ describe("mock review model", () => {
     const model = mockReviewModel(completedState)!;
 
     expect(model.headline).toBe("Mock complete · 4 picks · 2 rounds · 2 teams");
-    expect(model.rosters.map((roster) => roster.team_name)).toEqual(["Brian", "CPU 1"]);
-    expect(model.user.team_name).toBe("Brian");
+    expect(model.rosters.map((roster) => roster.team_name)).toEqual(["Alex", "CPU 1"]);
+    expect(model.user.team_name).toBe("Alex");
     expect(model.user.is_user).toBe(true);
     expect(model.user.picks.map((p) => p.overall_pick)).toEqual([2, 3]);
     expect(model.rosters[1]!.picks.map((p) => p.overall_pick)).toEqual([1, 4]);
@@ -126,7 +126,7 @@ describe("review renderers", () => {
     const html = renderMockReviewSummary(mockReviewModel(completedState)!);
 
     expect(html).toContain("Mock complete · 4 picks · 2 rounds · 2 teams");
-    expect(html).toContain("Brian");
+    expect(html).toContain("Alex");
     expect(html).toContain("8042");
     expect(html).toContain("Realistic");
     expect(html).toContain("market-need-v1");
@@ -140,7 +140,7 @@ describe("review renderers", () => {
     expect(html.match(/<details/g)).toHaveLength(2);
     expect(html).toMatch(/<details[^>]*class="[^"]*user[^"]*"[^>]*open/);
     expect(html.match(/open/g)).toHaveLength(1);
-    expect(html.indexOf("Brian")).toBeLessThan(html.indexOf("CPU 1"));
+    expect(html.indexOf("Alex")).toBeLessThan(html.indexOf("CPU 1"));
     expect(html).toContain("YOU");
     expect(html).toContain("1.02");
     expect(html).toContain("2.01");

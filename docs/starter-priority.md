@@ -1,8 +1,8 @@
 # Starter priority
 
-The live tracker's Available list ranks players for Brian's next pick by
+The live tracker's Available list ranks players for the user’s next pick by
 **opportunity cost**: how many projected lineup points a player adds now, minus
-what the same position is still expected to offer at Brian's following pick.
+what the same position is still expected to offer at the user’s following pick.
 A player worth taking is one whose value will not be there later.
 
 The model lives in `tracker/src/starter-priority.ts`
@@ -25,7 +25,7 @@ The first pick deliberately keeps board order. With an empty roster, every
 open slot makes raw season points look like gain, which would push QBs above the
 board's scarcity ranking (`public/app.ts` gates this).
 
-The score applies whether or not Brian is on the clock and during saved-draft
+The score applies whether or not the user is on the clock and during saved-draft
 replay; it always looks at the next own pick. Positional views keep tier groups
 and apply the order within each tier.
 
@@ -35,12 +35,12 @@ Everything comes from the board and the draft state; there are no hand-tuned
 per-position weights.
 
 - **Roster slots** — `board.roster_slots`, including `W/T`, `W/R/T`, and `BN`.
-- **Brian's roster** — unique own picks, matched to board rows by key or player
+- **the user’s roster** — unique own picks, matched to board rows by key or player
   identity. DST normalizes to DEF.
 - **Projections** — each player's `points`.
 - **Market** — `adp` and `adp_stdev`.
 - **Draft position** — `draft.next` (or picks so far), team order, and rounds,
-  which determine Brian's upcoming snake picks.
+  which determine the user’s upcoming snake picks.
 
 ## The score
 
@@ -68,12 +68,12 @@ value_now(p) = gain(p) + DEPTH_WEIGHT × max(0, points(p) − gain(p))
 
 `DEPTH_WEIGHT` is 0.25. A full starter counts all its points; a pure bench
 player counts a quarter of them; a player who displaces a starter counts the
-gain plus a quarter of the remainder. When Brian's bench slots are already
+gain plus a quarter of the remainder. When the user’s bench slots are already
 full, the depth weight is 0 and only real lineup gain counts.
 
 ### 3. Survival to the next pick
 
-Survival is the probability that a player is still on the board at Brian's own
+Survival is the probability that a player is still on the board at the user’s own
 pick *after* the one about to be made:
 
 ```text
@@ -88,7 +88,7 @@ survival(q) = 1 − Φ((next_own_pick − adp) / σ)
 
 For each available player `p`, look at every available player at the same
 position, `p` included, sorted by value now. The cost is the expected best value
-Brian can still take there at the next own pick: the best player if that
+Alex can still take there at the next own pick: the best player if that
 player survives, otherwise the next, and so on.
 
 ```text
@@ -98,7 +98,7 @@ score(p) = round(value_now(p) − cost(p), 0.1)
 
 Only players with positive value count. Including `p` is what makes the score
 measure urgency: a player who will certainly last scores about 0 however large
-the drop-off behind that player, because Brian can take someone else now and
+the drop-off behind that player, because Alex can take someone else now and
 still get the player later. A player who will certainly be gone scores their
 value minus the best surviving alternative.
 
@@ -107,12 +107,12 @@ value minus the best surviving alternative.
 `lineupPriorityOrder` sorts:
 
 1. Players who keep the roster completable before those who do not. A pick is
-   not completable when it would leave more open starting slots than Brian has
+   not completable when it would leave more open starting slots than the user has
    own picks after it, for example an RB upgrade at the second-to-last pick with
    both K and DEF still open.
 2. Players with a score, highest first.
 3. For equal scores, board rank plus five places for each same-position player
-   on Brian's roster with the same bye ("Bye clash"). Unknown byes are neutral.
+   on the user’s roster with the same bye ("Bye clash"). Unknown byes are neutral.
 4. Board rank.
 
 Within each completable group, players without a score come after all scored
@@ -144,7 +144,7 @@ The summary above the list shows open starting slots (`Need: QB 1 · TE 1`) or
 
 ## Worked example
 
-Slots `QB 1, RB 1, BN 2`, two teams, Brian picks 1 and 4. The roster is empty
+Slots `QB 1, RB 1, BN 2`, two teams, the user picks 1 and 4. The roster is empty
 (scores shown for illustration; the live UI would still use board order before
 the first own pick).
 
@@ -166,7 +166,7 @@ on Maye at pick 39 (90% to last) in favor of Garrett Wilson.
 
 ## Fallbacks and edge cases
 
-- **Incomplete roster.** If any of Brian's picks has no current board
+- **Incomplete roster.** If any of the user’s picks has no current board
   projection (for example, a board republish dropped a player), no scores are
   computed. Rows fall back to open-slot matching and board rank, and the
   summary says `roster projections incomplete`. The missing player still
@@ -195,19 +195,8 @@ on Maye at pick 39 (90% to last) in favor of Garrett Wilson.
   depth, a full bench, reason strings, the last pick,
   tiebreaks, and fallbacks.
 - Browser: `tracker/test/browser/live-priority.spec.ts`.
-- Backtest (see [tracker.md](tracker.md#recommendation-backtest)), September 6
-  board, saved MCFFL 2026 draft:
-  - Brian's seat (slot 2): 1865.3, against 1850.2 for board rank, 1826.2 for
-    the former gain-group ranking, and 1791.7 actual.
-  - Every seat (`--all-teams`): 18362.6 against 18387.2 for board rank, with
-    wins or ties at seven of ten slots. The largest loss (slot 8, −44) comes
-    from CeeDee Lamb lasting to pick 33 against an ADP of 12. Measuring cost
-    only against other players at the position scored 18274.6.
-  - Depth weights 0.1–0.25 stay within 12 points with one DEF per roster. A
-    weight of 0 scores 18392 but drafts up to five DEFs, as board rank does,
-    because the followed total never sees the bench.
-
-These totals come from one draft with a stale ADP snapshot; per-slot swings of
-±40 points are common. Use the backtest to catch gross failures (early QBs,
-stacked DEFs, stuck depth picks), not to tune differences of a few points. Any
-change to the model should keep the unit tests passing.
+- [Offline backtest](tracker.md#recommendation-backtest): compare the same board
+  and saved draft across rankers. Use the public example for a smoke check and
+  an ignored private draft plus its matching board for operator-specific baselines.
+  Keep private results out of the repository. Use this to catch gross failures
+  (early QBs, stacked DEFs, stuck depth picks), not to tune small differences.

@@ -103,7 +103,9 @@
       <button class="forget" data-forget hidden>Forget key on this device</button>
       <div class="settings-navigation" data-mock-navigation hidden><a class="settings-action" href="/mock">Mock Draft</a></div>
       <div data-replay-settings hidden>
-        <button class="settings-action" data-start-replay type="button">Replay MCFFL 2026 Draft</button>
+        <button class="settings-action" data-start-replay type="button">Replay example draft</button>
+        <button class="settings-action" data-import-replay type="button">Open saved draft…</button>
+        <input data-replay-file type="file" accept=".json,application/json" hidden />
         <p data-replay-start-error role="status"></p>
       </div>
       <button class="reset-draft-setting" data-reset-draft type="button" hidden>Reset draft…</button>
@@ -123,9 +125,9 @@
       <label class="field">Draft name <input data-draft-name placeholder="2026 Draft" /></label>
       <label class="field roundsfield">Rounds <input data-rounds type="number" min="1" max="30" value="16" required aria-describedby="setup-error" /></label>
     </div>
-    <label class="field">Teams, first-round order <textarea data-team-names rows="5" aria-describedby="draft-order-help setup-error" placeholder="Brian&#10;Team 1&#10;Team 2"></textarea></label>
+    <label class="field">Teams, first-round order <textarea data-team-names rows="5" aria-describedby="draft-order-help setup-error" placeholder="Harbor Hawks&#10;Maple Meteors&#10;Cedar Foxes"></textarea></label>
     <p class="fieldhint" id="draft-order-help">Enter one team per line. The first listed team picks first; choose your team below.</p>
-    <label class="field">Brian’s team <select data-user-team aria-describedby="setup-error"></select></label>
+    <label class="field">your team <select data-user-team aria-describedby="setup-error"></select></label>
     <p class="setuperror" id="setup-error" data-setup-error aria-live="polite" hidden></p>
     <p class="setupstatus" data-setup-status aria-live="polite" hidden></p>
     <button data-save-draft type="submit">Save draft setup</button>

@@ -7,7 +7,7 @@ import fixtureJson from "./fixtures/league-bundle.json";
 
 const KEY = "test-secret-key";
 const URL_ = "https://x/api/leagues";
-const SLEEPER = "sleeper:1395854363380965376";
+const SLEEPER = "sleeper:1000000000000000042";
 
 function bearer(key = KEY): HeadersInit {
   return { Authorization: `Bearer ${key}` };
@@ -179,5 +179,19 @@ describe("league directory ordering and labels", () => {
     expect(labels.get("sleeper:9")).toBe("Dynasty · sleeper");
     expect(labels.get("sleeper:3")).toBe("Redraft");
     expect(new Set(labels.values()).size).toBe(4);
+  });
+});
+
+it("uses the configured Yahoo key for legacy discovery (FFB-21 forward privacy cleanup)", async () => {
+  const { handleLeaguesApi } = await import("../src/leagues-api");
+  const configured = "yahoo:470.l.999998";
+  await env.BOARD.put("league:bundle:current", JSON.stringify({ league: { name: "Harbor League" } }));
+  const response = await handleLeaguesApi(new Request("https://tracker.example.test/api/leagues"), {
+    ...env,
+    FFB_YAHOO_LEAGUE_KEY: configured,
+  });
+  expect(await response.json()).toMatchObject({
+    default_league: configured,
+    leagues: [{ league_key: configured, name: "Harbor League" }],
   });
 });

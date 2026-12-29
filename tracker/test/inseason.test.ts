@@ -189,7 +189,7 @@ describe("parseEnvelope", () => {
 
 describe("inseason keys", () => {
   it("encodes season, league, kind, and week and decodes only its own prefix", () => {
-    const yahoo = "inseason:v2:2026:yahoo%3A470.l.928421:retro:3";
+    const yahoo = "inseason:v2:2026:yahoo%3A470.l.999999:retro:3";
     expect(inseasonKey(2026, "retro", 3)).toBe(yahoo);
     expect(weekFromKey(yahoo, 2026, "retro")).toBe(3);
     expect(weekFromKey(yahoo.replace(":3", ":03"), 2026, "retro")).toBeNull();
@@ -198,11 +198,11 @@ describe("inseason keys", () => {
   });
 
   it("gives each league its own key and never lets one decode another's", () => {
-    const sleeper = inseasonKey(2026, "retro", 3, "sleeper:1395854363380965376");
-    expect(sleeper).toBe("inseason:v2:2026:sleeper%3A1395854363380965376:retro:3");
+    const sleeper = inseasonKey(2026, "retro", 3, "sleeper:1000000000000000042");
+    expect(sleeper).toBe("inseason:v2:2026:sleeper%3A1000000000000000042:retro:3");
     expect(sleeper).not.toBe(inseasonKey(2026, "retro", 3));
     expect(weekFromKey(sleeper, 2026, "retro")).toBeNull();
-    expect(weekFromKey(inseasonKey(2026, "retro", 3), 2026, "retro", "sleeper:1395854363380965376"))
+    expect(weekFromKey(inseasonKey(2026, "retro", 3), 2026, "retro", "sleeper:1000000000000000042"))
       .toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe("inseason keys", () => {
     expect(weekFromKey("inseason:v1:2026:retro:3", 2026, "retro")).toBe(3);
     // ...but a v1 key is not another league's data.
     expect(
-      weekFromKey("inseason:v1:2026:retro:3", 2026, "retro", "sleeper:1395854363380965376"),
+      weekFromKey("inseason:v1:2026:retro:3", 2026, "retro", "sleeper:1000000000000000042"),
     ).toBeNull();
   });
 });
@@ -413,7 +413,7 @@ describe("Worker GET /api/inseason", () => {
 
 
 describe("inseason KV rekey: per-league v2 keys with a v1 dual-read window", () => {
-  const SLEEPER = "sleeper:1395854363380965376";
+  const SLEEPER = "sleeper:1000000000000000042";
 
   beforeEach(async () => {
     await clearInseason();
@@ -480,7 +480,7 @@ describe("inseason KV rekey: per-league v2 keys with a v1 dual-read window", () 
     expect(week3.body.cards.waivers.envelope).toBeNull();
 
     const yahooView = await view(`?season=${season}&week=2`);
-    expect(yahooView.body.league_key).toBe("yahoo:470.l.928421");
+    expect(yahooView.body.league_key).toBe("yahoo:470.l.999999");
     expect(yahooView.body.cards.waivers.envelope).toBeNull();
   });
 
@@ -513,7 +513,7 @@ describe("inseason KV rekey: per-league v2 keys with a v1 dual-read window", () 
 
 
 describe("dashboard league summary follows the selected league", () => {
-  const SLEEPER = "sleeper:1395854363380965376";
+  const SLEEPER = "sleeper:1000000000000000042";
 
   beforeEach(async () => {
     await clearInseason();
@@ -523,7 +523,7 @@ describe("dashboard league summary follows the selected league", () => {
   it("dates a league's dashboard by its own bundle, not the default league's", async () => {
     // Only the default league has a bundle stored.
     await env.BOARD.put(
-      leagueBundleKey("yahoo:470.l.928421"),
+      leagueBundleKey("yahoo:470.l.999999"),
       JSON.stringify({
         ...leagueBundle,
         synced_at: "2026-09-01T00:00:00Z",

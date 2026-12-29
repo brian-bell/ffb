@@ -159,7 +159,7 @@ for kind in ("lineup", "digest", "retro", "ros"):
     assert envelope["schema_version"] == 1, f"{kind}: schema_version must be 1"
     assert envelope["kind"] == kind, f"{kind}: kind mismatch"
     assert envelope["season"] == 2024 and envelope["week"] == 1, f"{kind}: expected 2024 week 1"
-    assert envelope["team_name"] == "Brian\x27s Team", f"{kind}: team_name"
+    assert envelope["team_name"] == "Alex\x27s Team", f"{kind}: team_name"
     assert envelope["generated_at"].endswith("Z"), f"{kind}: generated_at"
     assert "FFB_TRACKER_API_KEY" not in json.dumps(envelope) and "e2e-publish-key" not in json.dumps(envelope)
 lineup = json.load(open(f"{out}/lineup.json"))

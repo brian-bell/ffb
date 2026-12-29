@@ -29,7 +29,7 @@ def test_envelope_is_closed_and_passes_the_report_through(kind):
         season=2026,
         week=2,
         generated_at="2026-09-20T13:05:12Z",
-        team_name="Bell Curve",
+        team_name="Harbor Hawks",
         context=_ctx(kind),
         report=report,
     )

@@ -7,7 +7,7 @@ design unless noted otherwise.
 
 ## Purpose & scope
 
-Personal tool for Brian's single Yahoo league: a **snake redraft, standard-ish**
+Originally designed for one Yahoo league: a **snake redraft, standard-ish**
 league (~10–12 teams, 1 QB, K + DST, PPR-family — exact settings pulled from
 Yahoo once authed; no superflex, no IDP). Free/public data sources only, no
 multi-tenancy, no auth beyond what the tools themselves need.
@@ -62,7 +62,7 @@ tiers, scoring-adjusted, ADP alongside for value-vs-cost.
   history, and latest-only undo. Positional views group remaining players by
   tier; the mixed view keeps the pipeline's VORP rank order.
 - Shows the current and next team on the derived snake-draft clock. A future
-  upgrade may add roster-need-aware recommendations for Brian's turns.
+  upgrade may add roster-need-aware recommendations for the user’s turns.
 - Auth: API key entry field on the page, saved in localStorage, sent as a
   bearer token and validated by the Worker.
 - **Architecture split**: the Python pipeline computes the board and exports
@@ -94,8 +94,7 @@ proactive trade-suggestion engine).
   designations, flagging Q/O starters and their replacements.
 - **On-demand**: trade eval and "who do I start" via CLI and Claude Code
   sessions (CLAUDE.md will document how to query the DuckDB store directly).
-- Reports emailed to bellbm@gmail.com as markdown/HTML briefs and archived in
-  `reports/`.
+- Reports are available through the CLI and the tracker command center.
 
 ### Feedback loop
 

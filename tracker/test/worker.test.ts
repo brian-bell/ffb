@@ -120,7 +120,7 @@ describe("Worker draft state", () => {
         name: "Home League",
         rounds: 2,
         teams: [
-          { name: "Brian", is_user: true },
+          { name: "Alex", is_user: true },
           { name: "Other", is_user: false },
         ],
       }),
@@ -158,7 +158,7 @@ describe("Worker draft state", () => {
     await SELF.fetch("https://x/api/draft", {
       method: "PUT",
       headers: { ...bearer(KEY), "content-type": "application/json" },
-      body: JSON.stringify({ rounds: 1, teams: [{ name: "Brian", is_user: true }, { name: "Other", is_user: false }] }),
+      body: JSON.stringify({ rounds: 1, teams: [{ name: "Alex", is_user: true }, { name: "Other", is_user: false }] }),
     });
     const unknown = await SELF.fetch("https://x/api/picks", {
       method: "POST",
@@ -181,7 +181,7 @@ describe("Worker draft state", () => {
     await SELF.fetch("https://x/api/draft", {
       method: "PUT",
       headers: { ...bearer(KEY), "content-type": "application/json" },
-      body: JSON.stringify({ rounds: 1, teams: [{ name: "Brian", is_user: true }, { name: "Other", is_user: false }] }),
+      body: JSON.stringify({ rounds: 1, teams: [{ name: "Alex", is_user: true }, { name: "Other", is_user: false }] }),
     });
     const manual = await SELF.fetch("https://x/api/picks", {
       method: "POST",
@@ -213,7 +213,7 @@ describe("Worker draft state", () => {
     await SELF.fetch("https://x/api/draft", {
       method: "PUT",
       headers: { ...bearer(KEY), "content-type": "application/json" },
-      body: JSON.stringify({ rounds: 1, teams: [{ name: "Brian", is_user: true }, { name: "Other", is_user: false }] }),
+      body: JSON.stringify({ rounds: 1, teams: [{ name: "Alex", is_user: true }, { name: "Other", is_user: false }] }),
     });
     const manual = await SELF.fetch("https://x/api/picks", {
       method: "POST",
@@ -238,7 +238,7 @@ describe("Worker draft state", () => {
     await SELF.fetch("https://x/api/draft", {
       method: "PUT",
       headers: { ...bearer(KEY), "content-type": "application/json" },
-      body: JSON.stringify({ rounds: 1, teams: [{ name: "Brian", is_user: true }, { name: "Other", is_user: false }] }),
+      body: JSON.stringify({ rounds: 1, teams: [{ name: "Alex", is_user: true }, { name: "Other", is_user: false }] }),
     });
     const response = await SELF.fetch("https://x/api/picks", {
       method: "POST",
@@ -253,7 +253,7 @@ describe("Worker draft state", () => {
     await SELF.fetch("https://x/api/draft", {
       method: "PUT",
       headers: { ...bearer(KEY), "content-type": "application/json" },
-      body: JSON.stringify({ rounds: 1, teams: [{ name: "Brian", is_user: true }, { name: "Other", is_user: false }] }),
+      body: JSON.stringify({ rounds: 1, teams: [{ name: "Alex", is_user: true }, { name: "Other", is_user: false }] }),
     });
     const response = await SELF.fetch("https://x/api/picks", {
       method: "POST",
@@ -331,7 +331,7 @@ describe("Worker mock draft state", () => {
         overall_pick: 4,
         round: 1,
         round_pick: 4,
-        team_name: "Brian",
+        team_name: "Your team",
         is_user: true,
       },
       lifecycle: "active",
@@ -543,7 +543,7 @@ describe("Worker mock draft state", () => {
       mock: { strategy_version: "seeded-market-v0" },
       lifecycle: "active",
       picks: [],
-      next: { overall_pick: 1, team_name: "Brian" },
+      next: { overall_pick: 1, team_name: "Your team" },
     });
   });
 
@@ -619,7 +619,7 @@ describe("Worker mock draft state", () => {
         name: "Live During Mock",
         rounds: 1,
         teams: [
-          { name: "Brian", is_user: true },
+          { name: "Alex", is_user: true },
           { name: "Other", is_user: false },
         ],
       }),
@@ -707,7 +707,7 @@ describe("Worker mock draft state", () => {
     ).text()).toBe(liveBefore);
   }, 30_000);
 
-  it("atomically records Brian's pick plus CPU turns and rejects a stale replay", async () => {
+  it("atomically records Alex's pick plus CPU turns and rejects a stale replay", async () => {
     const created = await SELF.fetch("https://x/api/mocks", {
       method: "POST",
       headers: { ...bearer(KEY), "content-type": "application/json" },
@@ -742,7 +742,7 @@ describe("Worker mock draft state", () => {
         overall_pick: 21,
         round: 2,
         round_pick: 9,
-        team_name: "Brian",
+        team_name: "Your team",
         is_user: true,
       },
     });
@@ -779,7 +779,7 @@ describe("Worker mock draft state", () => {
         name: "Live League",
         rounds: 2,
         teams: [
-          { name: "Brian", is_user: true },
+          { name: "Alex", is_user: true },
           { name: "Other", is_user: false },
         ],
       }),
@@ -960,7 +960,7 @@ describe("Worker mock draft state", () => {
     });
     expect(await current.json()).toMatchObject({
       revision: 20,
-      next: { overall_pick: 21, team_name: "Brian" },
+      next: { overall_pick: 21, team_name: "Your team" },
     });
   });
 
@@ -1163,7 +1163,7 @@ describe("Worker static shell", () => {
     expect(body).toContain("data-lifecycle-toggle");
     expect(body).toContain("data-undo");
     expect(body).toContain("data-reset");
-    expect(body).toContain("rewinds Brian’s latest choice");
+    expect(body).toContain("rewinds your latest choice");
     expect(body).toContain('href="styles.css"');
     expect(body).toContain('src="mock-app.js"');
 

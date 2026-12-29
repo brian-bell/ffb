@@ -212,8 +212,8 @@ LeagueBundle posted to the tracker and pulled with
 `ffb league sync --from-tracker`, or as a fixture through `FixtureLeagueSource`; both exercise the provider boundary and
 storage model without network access.
 
-`sources/sleeper_league.py` is a thin Sleeper peer for Brian's second league
-(`sleeper:1395854363380965376`). It maps raw Sleeper responses into the same
+`sources/sleeper_league.py` is a thin Sleeper peer for Sleeper
+(`sleeper:1000000000000000042`). It maps raw Sleeper responses into the same
 provider-neutral `LeagueBundle` Yahoo produces, validated by `parse_bundle`
 (`source: "sleeper"`), so the later multi-league cutover widens one contract
 rather than two. `ffb league sync --league sleeper` fetches or replays

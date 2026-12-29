@@ -5,9 +5,9 @@ import {
   readActuals,
   type WeeklyActualsBundle,
 } from "./actuals";
-import { isDefaultLeague, leagueFromParam } from "./league-keys";
+import { configuredDefaultLeague, isDefaultLeague, leagueFromParam, type LeagueDefaultsEnv } from "./league-keys";
 
-export interface ActualsApiEnv {
+export interface ActualsApiEnv extends LeagueDefaultsEnv {
   BOARD: KVNamespace;
 }
 
@@ -50,13 +50,13 @@ async function postActuals(request: Request, env: ActualsApiEnv, url: URL): Prom
   const { bundle } = parsed;
   const leagueKey = actualsLeagueKey(bundle);
   const requested = url.searchParams.get("league");
-  if (requested === null && bundle.source === "yahoo" && !isDefaultLeague(leagueKey)) {
+  if (requested === null && bundle.source === "yahoo" && !isDefaultLeague(leagueKey, configuredDefaultLeague(env))) {
     // A plain GET reads the default league, so silently storing a live Yahoo
     // bundle elsewhere (a stale game key, say) would strand it. Make the
     // caller name the slot.
     return error(
       "invalid_actuals",
-      `bundle league ${leagueKey} is not the default league; pass ?league= to store it`,
+      "Bundle league is not the default league; pass ?league= to store it.",
       400,
     );
   }
@@ -68,7 +68,7 @@ async function postActuals(request: Request, env: ActualsApiEnv, url: URL): Prom
     if (named !== leagueKey) {
       return error(
         "invalid_actuals",
-        `league ${named} does not match bundle league ${leagueKey}`,
+        "Requested league does not match the bundle league.",
         400,
       );
     }
@@ -91,11 +91,11 @@ async function getActuals(env: ActualsApiEnv, url: URL): Promise<Response> {
   if (season === null || week === null) {
     return error("invalid_request", "Provide positive integer season and week query parameters.", 400);
   }
-  const leagueKey = leagueFromParam(url.searchParams.get("league"));
+  const leagueKey = leagueFromParam(url.searchParams.get("league"), configuredDefaultLeague(env));
   if (leagueKey === null) {
     return error("invalid_request", "league must be a nonempty league key", 400);
   }
-  const text = await readActuals(env.BOARD, season, week, leagueKey);
+  const text = await readActuals(env.BOARD, season, week, leagueKey, configuredDefaultLeague(env));
   if (text === null) return error("not_found", "No weekly actuals stored for that week.", 404);
   try {
     return json(JSON.parse(text) as WeeklyActualsBundle);

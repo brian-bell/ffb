@@ -166,7 +166,7 @@ const lineupReport = {
 };
 
 const digestReport = {
-  week: 2, team_name: "Bell Curve",
+  week: 2, team_name: "Harbor Hawks",
   injury_as_of: "2026-09-20T13:02:00Z", news_as_of: "2026-09-20T13:05:41Z",
   llm: { haiku:true, sonnet:true, error:null },
   narrative: "Bijan Robinson practiced in full all week and is a clear start. Rachaad White remains in a committee with Bucky Irving, and Tampa's offensive line lost two starters, so his floor is low. Jameson Williams is questionable with a hamstring and did not travel; treat him as out until inactives.",
@@ -187,7 +187,7 @@ const digestReport = {
 };
 
 const retroReport = {
-  week: 1, team_name: "Bell Curve",
+  week: 1, team_name: "Harbor Hawks",
   recommended_total: 121.4, started_total: 116.9, delta: 4.5,
   matchup: { opponent:"Gridiron Gang", user_points:116.9, opponent_points:109.3, result:"W" },
   start_hits: [ { name:"CeeDee Lamb", slot:"WR", projected:17.2, actual:21.6 }, { name:"Kyren Williams", slot:"RB", projected:15.1, actual:12.4 } ],
@@ -232,7 +232,7 @@ rosReport.teams = [
 ];
 
 function env(kind, week, generated_at, report, context) {
-  return { schema_version:1, kind, season:2026, week, generated_at, team_name:"Bell Curve", context, report };
+  return { schema_version:1, kind, season:2026, week, generated_at, team_name:"Harbor Hawks", context, report };
 }
 const base = {
   season:2026, week:2, server_now:NOW.toISOString(),

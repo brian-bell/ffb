@@ -18,12 +18,12 @@ import {
   type InseasonEnvelope,
   type InseasonKind,
 } from "./inseason";
-import { isDefaultLeague, leagueFromParam } from "./league-keys";
+import { configuredDefaultLeague, isDefaultLeague, leagueFromParam, type LeagueDefaultsEnv } from "./league-keys";
 import type { InseasonCard, InseasonView } from "./inseason-view";
 import { MAX_BUNDLE_BYTES } from "./league-api";
 import { getLeagueBundleText } from "./league-bundle";
 
-export interface InseasonApiEnv {
+export interface InseasonApiEnv extends LeagueDefaultsEnv {
   BOARD: KVNamespace;
 }
 
@@ -48,7 +48,7 @@ export async function handleInseasonApi(
   url: URL,
   pathname: string,
 ): Promise<Response> {
-  const leagueKey = leagueFromParam(url.searchParams.get("league"));
+  const leagueKey = leagueFromParam(url.searchParams.get("league"), configuredDefaultLeague(env));
   if (leagueKey === null) {
     return error("invalid_request", "league must be a nonempty league key", 400);
   }
@@ -145,7 +145,7 @@ async function readInseason(
   leagueKey: string,
 ): Promise<InseasonEnvelope | null> {
   const current = await readEnvelope(env, inseasonKey(season, kind, week, leagueKey));
-  if (current !== null || !isDefaultLeague(leagueKey)) return current;
+  if (current !== null || !isDefaultLeague(leagueKey, configuredDefaultLeague(env))) return current;
   return readEnvelope(env, inseasonKeyV1(season, kind, week));
 }
 
@@ -169,14 +169,14 @@ async function listWeeks(
   // Both prefixes during the dual-read window, so weeks published before the
   // rekey keep appearing in the dashboard's week picker.
   const prefixes = [inseasonPrefix(season, kind, leagueKey)];
-  if (isDefaultLeague(leagueKey)) prefixes.push(inseasonPrefixV1(season, kind));
+  if (isDefaultLeague(leagueKey, configuredDefaultLeague(env))) prefixes.push(inseasonPrefixV1(season, kind));
   const weeks = new Set<number>();
   for (const prefix of prefixes) {
     let cursor: string | undefined;
     do {
       const page = await env.BOARD.list({ prefix, cursor });
       for (const { name } of page.keys) {
-        const week = weekFromKey(name, season, kind, leagueKey);
+        const week = weekFromKey(name, season, kind, leagueKey, configuredDefaultLeague(env));
         if (week !== null) weeks.add(week);
       }
       cursor = page.list_complete ? undefined : page.cursor;
@@ -253,7 +253,7 @@ async function getDashboard(
       ? Promise.resolve(null)
       : readInseason(env, season, "ros", rosWeek, leagueKey),
     readInseason(env, season, "waivers", week, leagueKey),
-    week > 1 ? readActuals(env.BOARD, season, week - 1, leagueKey) : Promise.resolve(null),
+    week > 1 ? readActuals(env.BOARD, season, week - 1, leagueKey, configuredDefaultLeague(env)) : Promise.resolve(null),
   ]);
 
   const cards = Object.fromEntries(INSEASON_KINDS.map((kind) => [kind, { envelope: null }])) as Record<InseasonKind, InseasonCard>;

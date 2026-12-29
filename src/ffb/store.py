@@ -977,8 +977,8 @@ class Store:
             return keys[0]
         if not keys:
             return None
-        if config.YAHOO_LEAGUE_KEY in keys:
-            return config.YAHOO_LEAGUE_KEY
+        if config.yahoo_legacy_key() in keys:
+            return config.yahoo_legacy_key()
         row = self.conn.execute(
             "SELECT league_key FROM league_settings WHERE season = ? "
             "ORDER BY synced_at DESC, league_key ASC LIMIT 1",

@@ -1,4 +1,4 @@
-import mcffl2026Draft from "../../drafts/mcffl-2026.json";
+import exampleDraft from "../../drafts/example-2026.json";
 import { replayState, nextOwnPickCursor, parseReplayDraft, readReplaySession, REPLAY_STORAGE_KEY } from "../src/draft-replay";
 import { liveStarterPriority } from "../src/starter-priority";
 import { wireDraftJingle } from "../src/draft-jingle";
@@ -97,6 +97,8 @@ const replayRefreshEl = $<HTMLButtonElement>("[data-replay-refresh]");
 const replayErrorEl = $<HTMLElement>("[data-replay-error]");
 const startReplayEl = $<HTMLButtonElement>("[data-start-replay]");
 const replayStartErrorEl = $<HTMLElement>("[data-replay-start-error]");
+const importReplayEl = $<HTMLButtonElement>("[data-import-replay]");
+const replayFileEl = $<HTMLInputElement>("[data-replay-file]");
 let replayStorage: Storage | null = null;
 try { replayStorage = window.sessionStorage; } catch { /* memory-only replay */ }
 let replay = readReplaySession(replayStorage);
@@ -270,7 +272,7 @@ function renderSelection(): void {
 
 function renderSettingsDraftAction(): void {
   resetDraftEl.hidden = Boolean(replay) || ui.modal !== "settings" || draft?.configured !== true;
-  startReplayEl.disabled = Boolean(replay) || writing || exitingReplay;
+  importReplayEl.disabled = startReplayEl.disabled = Boolean(replay) || writing || exitingReplay;
   resetDraftEl.disabled = writing;
 }
 
@@ -615,7 +617,7 @@ function seekReplay(cursor: number): void {
 
 function startReplay(value: unknown): void {
   // Check at entry, including during a pending live transition.
-  if (writing || exitingReplay) throw new Error("Wait for the current draft update to finish before starting a replay.");
+  if (replay || writing || exitingReplay) throw new Error("Wait for the current draft update to finish before starting a replay.");
   const saved = parseReplayDraft(value);
   replay = { saved, cursor: 0 };
   setupOpen = false;
@@ -625,7 +627,23 @@ function startReplay(value: unknown): void {
 }
 
 startReplayEl.addEventListener("click", () => {
-  try { startReplay(mcffl2026Draft); }
+  try { startReplay(exampleDraft); }
+  catch (error) { replayStartErrorEl.textContent = (error as Error).message; }
+});
+importReplayEl.addEventListener("click", () => replayFileEl.click());
+replayFileEl.addEventListener("change", async () => {
+  const file = replayFileEl.files?.[0];
+  replayFileEl.value = "";
+  if (!file) return;
+  replayStartErrorEl.textContent = "";
+  if (file.size > 2 * 1024 * 1024) {
+    replayStartErrorEl.textContent = "Choose a draft file smaller than 2 MB.";
+    return;
+  }
+  let value: unknown;
+  try { value = JSON.parse(await file.text()); }
+  catch { replayStartErrorEl.textContent = "Choose a valid draft JSON file."; return; }
+  try { startReplay(value); }
   catch (error) { replayStartErrorEl.textContent = (error as Error).message; }
 });
 replayPreviousEl.addEventListener("click", () => { if (replay) seekReplay(Math.max(0, replay.cursor - 1)); });

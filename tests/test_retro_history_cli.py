@@ -93,7 +93,7 @@ def _advice_for(players, generated_at):
         week=1,
         generated_at=generated_at,
         team_key="t.1",
-        team_name="Brian",
+        team_name="Alex",
         roster_slots=roster,
         players=rows,
         report={
@@ -211,7 +211,7 @@ def _advice(native_id, name, position, points):
         week=1,
         generated_at=STAMP,
         team_key="t.1",
-        team_name="Brian",
+        team_name="Alex",
         roster_slots={position: 1, "BN": 1},
         players=[row],
         report={
@@ -258,7 +258,7 @@ def test_history_is_scoped_to_each_leagues_snapshots(tmp_path):
         cache,
         config.YAHOO_LEAGUE_KEY,
         source="yahoo",
-        raw_league_key="470.l.928421",
+        raw_league_key="470.l.999999",
         native_id="yahoo-rb",
         position="RB",
         points=10.0,
@@ -331,7 +331,7 @@ def test_history_skips_decision_metrics_when_advice_is_an_older_run(tmp_path):
             "synced_at": "2026-10-14T12:00:00Z",
             "league": {
                 "league_id": "1",
-                "league_key": "470.l.928421",
+                "league_key": "470.l.999999",
                 "name": "Test",
                 "season": 2026,
                 "week": 1,

@@ -74,7 +74,7 @@ def test_waivers_publish_posts_the_full_report_to_the_sleeper_slot(tmp_path, mon
     assert set(envelope) == ENVELOPE_KEYS
     assert envelope["kind"] == "waivers"
     assert envelope["week"] == 2
-    assert envelope["team_name"] == "Steelers Nation"
+    assert envelope["team_name"] == "Iron City Owls"
     assert set(envelope["context"]) == {"league_synced_at", "projection_sources"}
     assert envelope["context"]["projection_sources"] == ["sleeper"]
     report = envelope["report"]

@@ -17,8 +17,8 @@ from ffb.retro import build_lineup_snapshot, retro_report
 
 STAMP = "2026-10-10T11:02:14Z"
 LATER = "2026-10-11T11:02:14Z"
-YAHOO = "yahoo:470.l.928421"
-SLEEPER = "sleeper:1395854363380965376"
+YAHOO = "yahoo:470.l.999999"
+SLEEPER = "sleeper:1000000000000000042"
 
 
 def _ledger_player(**overrides):
@@ -67,7 +67,7 @@ def _actual(native_id, *, points, team_key="t.1", selected_position="RB", name="
     }
 
 
-def _bundle(players, *, source="yahoo", league_key="470.l.928421", week=1):
+def _bundle(players, *, source="yahoo", league_key="470.l.999999", week=1):
     team_keys = sorted({row["team_key"] for row in players})
     if len(team_keys) % 2:
         team_keys.append(f"{team_keys[-1]}-opp")
@@ -308,7 +308,7 @@ def test_sleeper_defense_joins_team_code_or_canonical_key_without_yahoo_ids():
         _bundle(
             [_actual("LAR", points=7.0, selected_position="DEF", name="LAR")],
             source="sleeper",
-            league_key="1395854363380965376",
+            league_key="1000000000000000042",
         ),
     )["facts"][0]
     by_canonical = fact_table(
@@ -316,7 +316,7 @@ def test_sleeper_defense_joins_team_code_or_canonical_key_without_yahoo_ids():
         _bundle(
             [_actual("def:LAR", points=7.0, selected_position="DEF", name="LAR")],
             source="sleeper",
-            league_key="1395854363380965376",
+            league_key="1000000000000000042",
         ),
     )["facts"][0]
     assert by_code["native_id"] == "def:LAR"
@@ -338,7 +338,7 @@ def test_sleeper_defense_joins_team_code_or_canonical_key_without_yahoo_ids():
                 ),
             ],
             source="sleeper",
-            league_key="1395854363380965376",
+            league_key="1000000000000000042",
         ),
     )
     assert table["facts"][0]["native_id"] == "100014"
@@ -403,7 +403,7 @@ def test_advice_sets_recommended_slot_using_the_defense_alias():
         week=1,
         generated_at=STAMP,
         team_key="t.1",
-        team_name="Brian",
+        team_name="Alex",
         roster_slots={"DEF": 1, "RB": 1, "BN": 2},
         players=[
             {
@@ -678,7 +678,7 @@ def test_history_regret_matches_retro_hindsight_minus_recommended():
         week=1,
         generated_at=STAMP,
         team_key="t.1",
-        team_name="Brian",
+        team_name="Alex",
         roster_slots={"RB": 1, "BN": 2},
         players=[
             {

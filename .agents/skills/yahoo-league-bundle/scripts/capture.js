@@ -1,19 +1,23 @@
 // Read-only capture of one Yahoo league's current-week state.
 //
-// Run with the browser's JavaScript tool in a signed-in tab on any
-// football.fantasysports.yahoo.com page. It only issues same-origin GETs for
+// Run with the browser's JavaScript tool in a signed-in tab on the
+// configured Yahoo league page. It only issues same-origin GETs for
 // the settings, teams, and roster pages and never clicks or submits anything.
 // The result is stored on window.__ffbCapture; export it with export-chunk.js.
 // The summary's bytes and sha256 go to build_bundle.py to check the export.
 // Emails, cookies, URLs, and raw HTML are never copied into the capture.
 // The block scope lets the script run again in the same tab.
 {
-  const LEAGUE_ID = "928421";
+  const leaguePage = /^\/f1\/(\d+)(?:\/|$)/.exec(location.pathname);
+  if (location.origin !== "https://football.fantasysports.yahoo.com" || !leaguePage) {
+    throw new Error("Open the configured Yahoo football league before capturing.");
+  }
+  const LEAGUE_ID = leaguePage[1];
   const WEEK = null; // null = the week Yahoo shows as current; set a number to override
 
   async function page(path) {
     const res = await fetch(path, { credentials: "include" });
-    if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
+    if (!res.ok) throw new Error(`Yahoo page returned HTTP ${res.status}`);
     const html = await res.text();
     return { html, doc: new DOMParser().parseFromString(html, "text/html") };
   }
@@ -36,7 +40,7 @@
     return matches.find((m) => /^(DEF|DST)$/i.test(m[2])) || matches[0] || null;
   };
 
-  // League name from the league home page title ("MCFFL | Fantasy Football | ...").
+  // League name from the league home page title ("Harbor League | Fantasy Football | ...").
   const home = await page(`/f1/${LEAGUE_ID}`);
   const leagueName = home.doc.title.split(" | ")[0].trim() || null;
 

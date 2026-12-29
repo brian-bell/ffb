@@ -5,7 +5,9 @@
 // CLI later fetches this KV value and runs the Python path.
 
 import {
+  configuredDefaultLeague,
   DEFAULT_LEAGUE_KEY,
+  type LeagueDefaultsEnv,
   isDefaultLeague,
   leagueSlug,
   namespacedLeagueKey,
@@ -48,7 +50,7 @@ export function bundleLeagueKey(bundle: LeagueBundle): string {
   return namespacedLeagueKey(bundle.source, bundle.league.league_key);
 }
 
-export interface LeagueBundleEnv {
+export interface LeagueBundleEnv extends LeagueDefaultsEnv {
   BOARD: KVNamespace;
 }
 
@@ -298,10 +300,10 @@ export function leagueBundleSummary(bundle: LeagueBundle): {
  */
 export async function getLeagueBundleText(
   env: LeagueBundleEnv,
-  leagueKey: string = DEFAULT_LEAGUE_KEY,
+  leagueKey: string,
 ): Promise<string | null> {
   const current = await env.BOARD.get(leagueBundleKey(leagueKey));
-  if (current !== null || !isDefaultLeague(leagueKey)) return current;
+  if (current !== null || !isDefaultLeague(leagueKey, configuredDefaultLeague(env))) return current;
   return env.BOARD.get(LEAGUE_BUNDLE_KEY);
 }
 

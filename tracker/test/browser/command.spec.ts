@@ -60,8 +60,8 @@ function baseView(): View {
   };
 }
 
-const YAHOO = "yahoo:470.l.928421";
-const SLEEPER = "sleeper:1395854363380965376";
+const YAHOO = "yahoo:470.l.999999";
+const SLEEPER = "sleeper:1000000000000000042";
 
 type Directory = { default_league: string; leagues: Array<Record<string, unknown>> };
 
@@ -71,7 +71,7 @@ function league(league_key: string, name: string, source: string, team_name: str
 
 const TWO_LEAGUES: Directory = {
   default_league: YAHOO,
-  leagues: [league(YAHOO, "Money League", "yahoo", "Brian's Team"), league(SLEEPER, "Dynasty", "sleeper", "Bench Mob")],
+  leagues: [league(YAHOO, "Money League", "yahoo", "Alex's Team"), league(SLEEPER, "Dynasty", "sleeper", "Bench Mob")],
 };
 
 async function serve(page: Page, view: View, requests: string[] = [], directory?: Directory): Promise<void> {
@@ -106,7 +106,7 @@ function state(page: Page, kind: string) {
 test("desktop grid shows five fresh cards with the week, team, and oldest source", async ({ page }) => {
   await open(page, baseView());
   await expect(page.locator("[data-week]")).toHaveText("Week 2");
-  await expect(page.locator("[data-team]")).toHaveText("Brian's Team");
+  await expect(page.locator("[data-team]")).toHaveText("Alex's Team");
   await expect(page.locator("[data-oldest-text]")).toHaveText("Oldest source: Retro, 4d");
   for (const kind of ["lineup", "digest", "retro", "ros", "waivers"]) {
     expect(await state(page, kind)).toBe("fresh");

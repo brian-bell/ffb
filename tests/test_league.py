@@ -196,21 +196,21 @@ def test_replace_league_state_scopes_to_one_league(store):
     """Syncing one league must not delete another league's state for the season."""
     _stored(
         store,
-        league_key="470.l.928421",
+        league_key="470.l.999999",
         source="yahoo",
         name="Yahoo",
         synced_at="2026-09-01T00:00:00Z",
     )
     _stored(
         store,
-        league_key="1395854363380965376",
+        league_key="1000000000000000042",
         source="sleeper",
         name="Sleeper",
         synced_at="2026-09-10T00:00:00Z",
     )
     assert store.league_keys(2024) == [
-        "sleeper:1395854363380965376",
-        "yahoo:470.l.928421",
+        "sleeper:1000000000000000042",
+        "yahoo:470.l.999999",
     ]
     # The configured Yahoo league stays the default even though Sleeper is newer.
     assert store.resolve_league_key(2024) == config.YAHOO_LEAGUE_KEY
@@ -220,7 +220,7 @@ def test_replace_league_state_scopes_to_one_league(store):
     # Re-syncing Yahoo replaces only Yahoo.
     _stored(
         store,
-        league_key="470.l.928421",
+        league_key="470.l.999999",
         source="yahoo",
         name="Yahoo Again",
         synced_at="2026-09-12T00:00:00Z",

@@ -66,7 +66,7 @@ describe("mock store", () => {
       rounds: 15,
       variance_preset: "realistic",
       revision: 3,
-      next: { overall_pick: 4, team_name: "Brian", is_user: true },
+      next: { overall_pick: 4, team_name: "Your team", is_user: true },
     });
     expect(loaded?.aggregate.picks.map((pick) => pick.player_key)).toEqual(
       aggregate.picks.map((pick) => pick.player_key),
@@ -212,7 +212,7 @@ describe("mock store", () => {
     expect(paused?.state).toMatchObject({
       lifecycle: "paused",
       revision: 4,
-      next: { overall_pick: 4, team_name: "Brian" },
+      next: { overall_pick: 4, team_name: "Your team" },
     });
     expect(paused?.aggregate).toMatchObject({
       rng_state: aggregate.rng_state,
@@ -224,7 +224,7 @@ describe("mock store", () => {
     expect((await loadCurrentMock(env.DB))?.state).toMatchObject({
       lifecycle: "active",
       revision: 5,
-      next: { overall_pick: 4, team_name: "Brian" },
+      next: { overall_pick: 4, team_name: "Your team" },
     });
   });
 
@@ -257,7 +257,7 @@ describe("mock store", () => {
       can_undo: false,
       revision: 3,
       picks: [],
-      next: { overall_pick: 1, team_name: "Brian" },
+      next: { overall_pick: 1, team_name: "Your team" },
     });
     expect(undone?.aggregate.rng_state).toBe(aggregate.rng_state);
     expect(await undoLatestMockDecision(env.DB, "mock-undo", 3)).toBe("no_user_decisions");
@@ -347,7 +347,7 @@ describe("mock store", () => {
       lifecycle: "active",
       can_undo: false,
       revision: advancedRevision + 1,
-      next: { overall_pick: 4, team_name: "Brian" },
+      next: { overall_pick: 4, team_name: "Your team" },
     });
     expect(reset?.aggregate.picks.map((pick) => pick.player_key)).toEqual(
       aggregate.picks.map((pick) => pick.player_key),

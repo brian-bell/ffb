@@ -230,9 +230,10 @@ export function weekFromKey(
   season: number,
   kind: InseasonKind,
   leagueKey: string = DEFAULT_LEAGUE_KEY,
+  defaultLeague: string | null = DEFAULT_LEAGUE_KEY,
 ): number | null {
   const prefixes = [inseasonPrefix(season, kind, leagueKey)];
-  if (isDefaultLeague(leagueKey)) prefixes.push(inseasonPrefixV1(season, kind));
+  if (isDefaultLeague(leagueKey, defaultLeague)) prefixes.push(inseasonPrefixV1(season, kind));
   for (const prefix of prefixes) {
     if (!key.startsWith(prefix)) continue;
     const rest = key.slice(prefix.length);

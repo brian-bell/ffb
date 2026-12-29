@@ -28,7 +28,7 @@ test("a completed mock reviews the drafted log, rosters, and config across refre
   const userRoster = page.locator("[data-review-rosters] details.user");
   await expect(userRoster).toHaveCount(1);
   await expect(userRoster).toHaveJSProperty("open", true);
-  await expect(userRoster.locator("summary")).toContainText("Brian");
+  await expect(userRoster.locator("summary")).toContainText("Alex");
   await expect(userRoster.locator("summary")).toContainText("YOU");
   await expect(userRoster.locator(".review-pick")).toHaveCount(15);
 

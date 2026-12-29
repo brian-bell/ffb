@@ -61,7 +61,7 @@ describe("Worker /api/league/bundle", () => {
       source: "fixture",
       synced_at: "2026-07-22T12:00:00Z",
     });
-    expect(JSON.stringify(summary)).not.toContain("Brian");
+    expect(JSON.stringify(summary)).not.toContain("Alex");
     expect(JSON.stringify(summary)).not.toContain("mock-1");
 
     const stored = await env.BOARD.get(LEAGUE_BUNDLE_KEY);

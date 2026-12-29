@@ -10,7 +10,7 @@ Status: Phases 0–5 implemented (2026-10-14). Phase 5 backfills 2024–2025 pri
   (`retro.py:_source_accuracy`) is never kept.
 - **Fix the data first (Phase 0).** Stop overwriting advice and projections:
   version every `lineup` snapshot, archive each raw weekly projection pull, and
-  log projections for *every rostered player in the league*, not just Brian's
+  log projections for *every rostered player in the league*, not just the user’s
   15. That turns ~30 labelled player-weeks per week into ~350.
 - **Then join and measure (Phase 1)** with a pure, read-time `outcomes.py`
   that builds a prediction-vs-actual fact table from snapshots. No DuckDB, so
@@ -245,9 +245,9 @@ on weeks `< W`, score week `W`, and compare **raw** vs **calibrated**:
 
 | Metric | On | Why |
 | --- | --- | --- |
-| Decision regret: `hindsight_total − recommended_total` (actual points) | user rosters, both leagues | The thing Brian feels. Already computed by `retro`. |
+| Decision regret: `hindsight_total − recommended_total` (actual points) | user rosters, both leagues | The thing a user notices. Already computed by `retro`. |
 | Pairwise decision accuracy, weighted by realized gap | decision table | Did the calls flip the right way? |
-| Brier score and reliability bins for `P(A > B)` | decision table, then all same-slot pairs league-wide | Is "62%" really 62%? This validates §4.2 with ~10× more pairs than Brian's roster gives. |
+| Brier score and reliability bins for `P(A > B)` | decision table, then all same-slot pairs league-wide | Is "62%" really 62%? This validates §4.2 with ~10× more pairs than the user’s roster gives. |
 | MAE / RMSE / bias by source × position | full fact table | Diagnostics, and an early warning for source drift (an ESPN endpoint change shows up as a bias jump). |
 | Spearman ρ within team-position | full fact table | Ranking quality, which is what slot filling uses. |
 
@@ -355,7 +355,7 @@ free-agent grading. A third projection source was evaluated and not wired.
   then 2025, then 2024, and otherwise `config.LEAGUE_SCORING`. Sleeper is
   omitted until `ffb league sync SEASON --league sleeper` has stored its own
   rules. Sleeper never borrows Yahoo weights. League keys stay
-  `yahoo:470.l.928421` and `sleeper:1395854363380965376`.
+  `yahoo:470.l.999999` and `sleeper:1000000000000000042`.
 - ESPN weekly projections are the existing second source, so two-source
   weights can leave identity. They are not a new third source. One snapshotted
   source still leaves weights at identity.
@@ -372,7 +372,7 @@ free-agent grading. A third projection source was evaluated and not wired.
   returns no usable rows.
 - Free agents: `ffb calibrate waivers SEASON --week N` grades prior facts
   with no fantasy `team_key`, after the same kickoff selection. The default
-  league is `sleeper:1395854363380965376`. It does not publish. Yahoo free
+  league is `sleeper:1000000000000000042`. It does not publish. Yahoo free
   agents are not graded. Rostered ledger rows are not graded.
 
 Third projection source, evaluated 2026-10-14 and not wired:
@@ -391,7 +391,7 @@ Source weighting stays on Sleeper plus ESPN.
 
 ## 7. Decisions
 
-Brian approved the following on 2026-10-11:
+The initial scope was the following on 2026-10-11:
 
 1. Actuals stay out of DuckDB. The join is read-time over snapshots, with an
    optional Parquet file under `snapshots/derived/` later.

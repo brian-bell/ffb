@@ -13,7 +13,7 @@ test("mock draft navigation lives in settings instead of the live header", async
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", "/mock");
   const mockBounds = await link.boundingBox();
-  const replayBounds = await page.getByRole("button", { name: "Replay MCFFL 2026 Draft" }).boundingBox();
+  const replayBounds = await page.getByRole("button", { name: "Replay example draft" }).boundingBox();
   expect(mockBounds!.height).toBeGreaterThanOrEqual(44);
   expect(mockBounds!.x).toBe(replayBounds!.x);
   expect(mockBounds!.width).toBe(replayBounds!.width);

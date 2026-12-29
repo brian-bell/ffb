@@ -20,7 +20,7 @@ STAMP = "2026-10-10T11:00:00Z"
 def test_backtest_reads_flat_yahoo_and_nested_sleeper_without_writing(tmp_path):
     cache = SnapshotCache(tmp_path / "snapshots")
     for week, actual in ((1, 10.0), (3, 10.0), (4, 80.0)):
-        _write_week(cache, config.YAHOO_LEAGUE_KEY, "yahoo", "470.l.928421", week, actual)
+        _write_week(cache, config.YAHOO_LEAGUE_KEY, "yahoo", "470.l.999999", week, actual)
         _write_week(
             cache,
             config.SLEEPER_LEAGUE_KEY,
@@ -33,7 +33,7 @@ def test_backtest_reads_flat_yahoo_and_nested_sleeper_without_writing(tmp_path):
     yahoo_key = prediction_ledger_key(2026, 3, STAMP, config.YAHOO_LEAGUE_KEY)
     sleeper_key = prediction_ledger_key(2026, 3, STAMP, config.SLEEPER_LEAGUE_KEY)
     assert yahoo_key == f"predlog/2026_week3/{STAMP.replace(':', '-')}"
-    assert sleeper_key.startswith("predlog/sleeper_1395854363380965376/2026_week3/")
+    assert sleeper_key.startswith("predlog/sleeper_1000000000000000042/2026_week3/")
     before = _files(tmp_path)
     env = _env(tmp_path)
 
@@ -197,7 +197,7 @@ def test_lineup_render_labels_p_win_as_starter_confidence(monkeypatch):
             ],
         },
         week=3,
-        team_name="Brian",
+        team_name="Alex",
     )
 
     text = buffer.getvalue()
@@ -269,7 +269,7 @@ def _write_wednesday_sunday(cache, wednesday, sunday):
             "synced_at": "2026-10-14T12:00:00Z",
             "league": {
                 "league_id": "1",
-                "league_key": "470.l.928421",
+                "league_key": "470.l.999999",
                 "name": "Test",
                 "season": 2026,
                 "week": 3,
@@ -403,7 +403,7 @@ def _write_week(cache, league_key, source, raw_league_key, week, actual):
             week=week,
             generated_at=STAMP,
             team_key="t.1",
-            team_name="Brian",
+            team_name="Alex",
             roster_slots={"RB": 1, "BN": 1},
             players=[
                 {

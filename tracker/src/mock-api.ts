@@ -463,7 +463,7 @@ async function undoMock(request: Request, env: MockApiEnv): Promise<Response> {
   if (result === "no_user_decisions") {
     return error(
       "no_user_decisions",
-      "There is no Brian decision to undo.",
+      "There is no user pick to undo.",
       409,
     );
   }

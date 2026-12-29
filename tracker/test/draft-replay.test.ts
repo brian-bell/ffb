@@ -5,7 +5,7 @@ import type { DraftState } from "../src/draft-store";
 
 const teams = [
   { id: 1, name: "Other", draft_slot: 0, is_user: false },
-  { id: 2, name: "Brian", draft_slot: 1, is_user: true },
+  { id: 2, name: "Alex", draft_slot: 1, is_user: true },
 ];
 const saved: DraftState = {
   configured: true, draft: { name: "Saved", rounds: 2, team_count: 2 }, teams,
@@ -76,14 +76,12 @@ it("validates archives before replay and rejects corrupt session state", () => {
   } })?.cursor).toBe(2);
 });
 
-import completedMcfflDraft from "../../drafts/mcffl-2026.json";
+import exampleDraft from "../../drafts/example-2026.json";
 
-it("can replay the preserved MCFFL draft from start through all 150 picks", () => {
-  const saved = parseReplayDraft(completedMcfflDraft);
+it("FFB-21: the fictional ten-team example is a complete snake replay", () => {
+  const saved = parseReplayDraft(exampleDraft);
   expect(saved.teams).toHaveLength(10);
-  expect(saved.picks).toHaveLength(150);
-  expect(saved.picks[0]?.player_name).toBe("Jahmyr Gibbs");
-  expect(saved.picks.at(-1)?.player_name).toBe("Kenneth Gainwell");
-  expect(replayState(saved, 0).picks).toHaveLength(0);
-  expect(replayState(saved, 150).complete).toBe(true);
+  expect(saved.picks).toHaveLength(20);
+  expect(replayState(saved, 0).next?.team_name).toBe("Harbor Hawks");
+  expect(replayState(saved, 20).complete).toBe(true);
 });

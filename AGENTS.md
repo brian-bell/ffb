@@ -1,6 +1,6 @@
 # AGENTS.md — ffb
 
-Personal fantasy-football pipeline for Brian's Yahoo league. The Python CLI
+Fantasy-football pipeline for Yahoo and Sleeper. The Python CLI
 snapshots free data sources, normalizes them into DuckDB, and computes
 league-scored rankings plus a VORP/tier/ADP draft board. `tracker/` is an
 independent TypeScript Cloudflare Worker that consumes exported `board.json` v1

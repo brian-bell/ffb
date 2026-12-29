@@ -58,7 +58,7 @@ export type ParseActualsResult =
   | { ok: true; bundle: WeeklyActualsBundle }
   | { ok: false; message: string };
 
-/** Unpartitioned key. Holds Yahoo MCFFL actuals written before the rekey. */
+/** Unpartitioned key. Holds Yahoo Harbor League actuals written before the rekey. */
 export function actualsKeyV1(season: number, week: number): string {
   return `${ACTUALS_KEY_PREFIX}${season}:${week}`;
 }
@@ -79,7 +79,7 @@ export function actualsLeagueKey(bundle: Pick<WeeklyActualsBundle, "source" | "l
 
 /**
  * Keys to try, in order. The v2 key wins. The v1 key is a read fallback for
- * Yahoo leagues only — a Sleeper league must never be served Yahoo's blob.
+ * Yahoo candidates only; a non-default Yahoo key must match the stored bundle.
  */
 export function actualsReadKeys(
   season: number,
@@ -97,10 +97,20 @@ export async function readActuals(
   season: number,
   week: number,
   leagueKey: string,
+  defaultLeague: string | null,
 ): Promise<string | null> {
   for (const key of actualsReadKeys(season, week, leagueKey)) {
     const text = await kv.get(key);
-    if (text !== null) return text;
+    if (text === null) continue;
+    if (key === actualsKeyV1(season, week) && leagueKey !== defaultLeague) {
+      // Yahoo keys change with the season. An explicitly named historical
+      // league can still read its own legacy bundle, but not a different one.
+      try {
+        const parsed = parseActuals(JSON.parse(text));
+        if (!parsed.ok || actualsLeagueKey(parsed.bundle) !== leagueKey) continue;
+      } catch { continue; }
+    }
+    return text;
   }
   return null;
 }

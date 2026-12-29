@@ -1,9 +1,7 @@
 """Sleeper league adapter: unauthed fetch + pure raw -> sit/start mapping.
 
-Thin live source for Brian's second league
-(``sleeper:1395854363380965376``). This spike maps league/rosters/users/state
-in memory for ``ffb lineup --league sleeper`` and must not write DuckDB
-``league_*`` or POST Worker KV. Yahoo remains the occupant of those stores.
+League and user identities come from the operator environment. The mapper
+shares the LeagueBundle contract with the other league sources.
 
 Endpoints (no auth)::
 
@@ -53,7 +51,7 @@ class SleeperLeagueError(Exception):
 
 def _get(client: httpx.Client, path: str) -> Any:
     url = f"{BASE_URL}{path}"
-    log.info("api request provider=sleeper method=GET url=%s", url)
+    log.info("api request provider=sleeper method=GET")
     response = client.get(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/json"},

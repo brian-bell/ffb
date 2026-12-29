@@ -62,9 +62,9 @@ def test_fetch_actuals_names_the_league_partition():
         return httpx.Response(200, json={"schema_version": 2})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as c:
-        fetch_actuals(c, _cfg(), 2026, 2, "sleeper:1395854363380965376")
+        fetch_actuals(c, _cfg(), 2026, 2, "sleeper:1000000000000000042")
     assert seen["url"] == (
-        "https://tracker.test/api/actuals?season=2026&week=2&league=sleeper%3A1395854363380965376"
+        "https://tracker.test/api/actuals?season=2026&week=2&league=sleeper%3A1000000000000000042"
     )
 
 
@@ -161,10 +161,10 @@ def test_publish_league_bundle_posts_to_the_league_slot_with_a_browser_agent(cap
         return httpx.Response(200, json={"ok": True, "current_week": 4, "synced_at": "x"})
 
     with caplog.at_level(logging.INFO), httpx.Client(transport=httpx.MockTransport(handler)) as c:
-        result = publish_league_bundle(c, _cfg(), _BUNDLE, "sleeper:1395854363380965376")
+        result = publish_league_bundle(c, _cfg(), _BUNDLE, "sleeper:1000000000000000042")
     assert result == {"ok": True, "current_week": 4, "synced_at": "x"}
     assert seen["url"] == (
-        "https://tracker.test/api/league/bundle?league=sleeper%3A1395854363380965376"
+        "https://tracker.test/api/league/bundle?league=sleeper%3A1000000000000000042"
     )
     assert seen["auth"] == "Bearer sekrit"
     # Cloudflare answers bare script agents with error 1010.
@@ -222,7 +222,7 @@ def test_fetch_free_agents_names_the_league_and_maps_404_to_none():
         return httpx.Response(404, json={"error": "not_found"})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as c:
-        assert fetch_free_agents(c, _cfg(), 2026, "yahoo:470.l.928421") == {"schema_version": 1}
+        assert fetch_free_agents(c, _cfg(), 2026, "yahoo:470.l.999999") == {"schema_version": 1}
         assert fetch_free_agents(c, _cfg(), 2026) is None
-    assert seen[0] == "https://tracker.test/api/free-agents?season=2026&league=yahoo%3A470.l.928421"
+    assert seen[0] == "https://tracker.test/api/free-agents?season=2026&league=yahoo%3A470.l.999999"
     assert seen[1] == "https://tracker.test/api/free-agents?season=2026"

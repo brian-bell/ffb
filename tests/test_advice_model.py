@@ -108,7 +108,7 @@ def test_empty_history_calibrated_advice_matches_raw_starters():
             sd=0.0,
         ),
     ]
-    params = fit_calibration([], season=2026, week=1, league_key="yahoo:470.l.928421")
+    params = fit_calibration([], season=2026, week=1, league_key="yahoo:470.l.999999")
     annotated = [
         {**player, "calibrated_mean": player["points"], "calibrated_sd": 0.0} for player in players
     ]

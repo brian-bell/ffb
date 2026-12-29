@@ -74,7 +74,7 @@ def _advice():
         week=1,
         generated_at="2026-09-13T13:00:00Z",
         team_key="1.l.sit.t.1",
-        team_name="Brian's Team",
+        team_name="Alex's Team",
         roster_slots={"RB": 1, "BN": 2},
         players=players,
         report=report,
@@ -139,7 +139,7 @@ def test_snapshot_keys_are_week_scoped():
     assert lineup_snapshot_key(2024, 1) == "lineup/2024_week1"
     assert lineup_snapshot_key(2026, 6, YAHOO_LEAGUE_KEY) == "lineup/2026_week6"
     assert lineup_snapshot_key(2026, 6, SLEEPER_LEAGUE_KEY) == (
-        "lineup/sleeper_1395854363380965376/2026_week6"
+        "lineup/sleeper_1000000000000000042/2026_week6"
     )
     assert actuals_snapshot_key(2026, 12) == "actuals/2026_week12"
 
@@ -203,7 +203,7 @@ def test_v2_lineup_snapshot_keeps_model_and_per_row_fields():
             week=1,
             generated_at="2026-09-13T13:00:00Z",
             team_key="1.l.sit.t.1",
-            team_name="Brian's Team",
+            team_name="Alex's Team",
             roster_slots={"RB": 1, "BN": 2},
             players=players,
             report=compare_lineup(players, {"RB": 1, "BN": 2}),
@@ -323,7 +323,7 @@ def _snapshot(roster_rows, consensus_rows, roster_slots):
         week=1,
         generated_at="2026-09-13T13:00:00Z",
         team_key="1.l.sit.t.1",
-        team_name="Brian's Team",
+        team_name="Alex's Team",
         roster_slots=roster_slots,
         players=players,
         report=report,
@@ -846,7 +846,7 @@ def test_retro_hindsight_compares_against_started_snapshot_players_only():
 
 
 def _sleeper_bye_week_actuals(*, user_on_bye: bool):
-    prefix = "sleeper:1395854363380965376"
+    prefix = "sleeper:1000000000000000042"
     user = f"{prefix}.t.6"
     opponent = f"{prefix}.t.11"
     bye_a = f"{prefix}.t.1"
@@ -873,9 +873,9 @@ def _sleeper_bye_week_actuals(*, user_on_bye: bool):
         "source": "sleeper",
         "synced_at": "2026-12-16T16:00:00Z",
         "league": {
-            "league_id": "1395854363380965376",
+            "league_id": "1000000000000000042",
             "league_key": prefix,
-            "name": "2026-ff-nyt",
+            "name": "Harbor After Hours",
             "season": 2024,
             "week": 1,
             "num_teams": 4,
@@ -928,18 +928,18 @@ def _sleeper_bye_week_actuals(*, user_on_bye: bool):
 
 def test_retro_grades_a_paired_user_team_during_a_sleeper_bye_week():
     advice = _advice()
-    advice["team_key"] = "sleeper:1395854363380965376.t.6"
+    advice["team_key"] = "sleeper:1000000000000000042.t.6"
     retro = retro_report(advice, _sleeper_bye_week_actuals(user_on_bye=False))
     assert retro["started_total"] == 2.0
-    assert retro["matchup"]["user_team_key"] == "sleeper:1395854363380965376.t.6"
-    assert retro["matchup"]["opponent_team_key"] == "sleeper:1395854363380965376.t.11"
+    assert retro["matchup"]["user_team_key"] == "sleeper:1000000000000000042.t.6"
+    assert retro["matchup"]["opponent_team_key"] == "sleeper:1000000000000000042.t.11"
     assert retro["matchup"]["user_points"] == 132.88
     assert retro["matchup"]["opponent_points"] == 111.6
 
 
 def test_retro_grades_a_bye_user_team_with_no_opponent():
     advice = _advice()
-    advice["team_key"] = "sleeper:1395854363380965376.t.6"
+    advice["team_key"] = "sleeper:1000000000000000042.t.6"
     retro = retro_report(advice, _sleeper_bye_week_actuals(user_on_bye=True))
     assert retro["started_total"] == 2.0
     assert retro["recommended_total"] == 24.0

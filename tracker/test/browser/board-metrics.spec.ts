@@ -12,11 +12,11 @@ for (const mode of ["live", "mock"] as const) {
         configured: true, revision: 0, complete: false,
         draft: { name: "Live draft", rounds: 16, team_count: 2 },
         teams: [
-          { id: 1, name: "Brian", draft_slot: 0, is_user: true },
+          { id: 1, name: "Alex", draft_slot: 0, is_user: true },
           { id: 2, name: "Other", draft_slot: 1, is_user: false },
         ],
         picks: [],
-        next: { overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Brian", is_user: true, direction: "forward" },
+        next: { overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Alex", is_user: true, direction: "forward" },
       } }));
       await page.goto("/");
     }
