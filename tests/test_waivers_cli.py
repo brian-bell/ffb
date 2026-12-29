@@ -127,7 +127,13 @@ def test_named_reports_and_source_status_work_without_a_default(tmp_path):
         result = runner.invoke(app, ["season", "status", "2026"], env=options)
         assert result.exit_code == 0, (result.output, result.exception)
         assert "FFB_YAHOO_LEAGUE_KEY" in result.output
-        assert "projections" in result.output
+        machine = runner.invoke(app, ["season", "status", "2026", "--json"], env=options)
+        assert machine.exit_code == 0, (machine.output, machine.exception)
+        status = json.loads(machine.output)
+        assert status["league"]["state"] == "ambiguous"
+        assert {source["name"]: source["state"] for source in status["sources"]}[
+            "schedule"
+        ] == "ready"
 
     for selection in ("yahoo", "yahoo:470.l.999998"):
         result = runner.invoke(app, ["lineup", "2026", "--league", selection], env=env)
