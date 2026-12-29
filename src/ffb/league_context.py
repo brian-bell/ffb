@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from ffb import config
@@ -23,7 +23,7 @@ class LeagueContext:
     scoring_provenance: str
     scoring_complete: bool
     roster_complete: bool
-    league_key: str = config.YAHOO_LEAGUE_KEY
+    league_key: str = field(default_factory=config.yahoo_legacy_key)
     #: Provider stat names this league scores that the pipeline does not model.
     unmodeled_scoring: tuple[str, ...] = ()
 
@@ -52,7 +52,7 @@ def namespaced_league_key(state: dict[str, Any]) -> str:
 def load_league_context(store: Any, season: int, league_key: str | None = None) -> LeagueContext:
     """Return a league's own settings, falling back only within that same league.
 
-    The configured ``config.LEAGUE_*`` values describe Brian's Yahoo league. They
+    The configured ``config.LEAGUE_*`` values describe the default Yahoo format. They
     are a safe stand-in for an incomplete Yahoo (or Yahoo-shaped fixture) league
     and nothing else: applying them to a Sleeper league would score it with
     another league's weights. So for any other provider this fails closed rather
@@ -67,10 +67,10 @@ def load_league_context(store: Any, season: int, league_key: str | None = None) 
             config.LEAGUE_SCORING,
             config.LEAGUE_ROSTER_SLOTS,
             config.LEAGUE_NUM_TEAMS,
-            f"configured-{config.YAHOO_LEAGUE_KEY}",
+            f"configured-{config.yahoo_legacy_key()}",
             False,
             False,
-            config.YAHOO_LEAGUE_KEY,
+            config.yahoo_legacy_key(),
             (),
         )
 
@@ -99,11 +99,11 @@ def load_league_context(store: Any, season: int, league_key: str | None = None) 
         provenance = f"partial-{league_key}"
     elif may_use_configured:
         scoring = config.LEAGUE_SCORING
-        provenance = f"configured-{config.YAHOO_LEAGUE_KEY}"
+        provenance = f"configured-{config.yahoo_legacy_key()}"
     else:
         raise LeagueSettingsUnavailable(
             f"league {league_key} has no usable scoring rules; refusing to score it "
-            f"with {config.YAHOO_LEAGUE_KEY}'s configured weights. Re-sync the league."
+            "with the default Yahoo weights. Re-sync the league."
         )
 
     slots = state["roster_slots"]
@@ -121,7 +121,7 @@ def load_league_context(store: Any, season: int, league_key: str | None = None) 
     else:
         raise LeagueSettingsUnavailable(
             f"league {league_key} has no usable roster slots; refusing to build its "
-            f"lineup from {config.YAHOO_LEAGUE_KEY}'s configured slots. Re-sync the league."
+            "lineup from the default Yahoo slots. Re-sync the league."
         )
 
     return LeagueContext(

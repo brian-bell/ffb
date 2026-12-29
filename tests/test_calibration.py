@@ -23,7 +23,7 @@ from ffb.predlog import build_prediction_ledger, parse_prediction_ledger
 from ffb.retro import build_lineup_snapshot, retro_report, shadow_report
 
 YAHOO = YAHOO_LEAGUE_KEY
-SLEEPER = "sleeper:1395854363380965376"
+SLEEPER = "sleeper:1000000000000000042"
 STAMP = "2026-10-03T11:00:00Z"
 LATER = "2026-10-04T11:00:00Z"
 
@@ -69,7 +69,7 @@ def test_params_path_is_flat_for_yahoo_and_nested_for_sleeper():
     assert calibration_params_key(2026, 6, YAHOO) == "calibration/2026_week6"
     assert (
         calibration_params_key(2026, 6, SLEEPER)
-        == "calibration/sleeper_1395854363380965376/2026_week6"
+        == "calibration/sleeper_1000000000000000042/2026_week6"
     )
 
 
@@ -330,9 +330,9 @@ def test_v1_ledger_still_joins_with_null_calibrated_fields():
         "source": "yahoo",
         "synced_at": "2026-10-14T12:00:00Z",
         "league": {
-            "league_id": "928421",
-            "league_key": "470.l.928421",
-            "name": "MCFFL",
+            "league_id": "999999",
+            "league_key": "470.l.999999",
+            "name": "Harbor League",
             "season": 2026,
             "week": 1,
             "num_teams": 2,
@@ -495,7 +495,7 @@ def _advice_pair():
         week=1,
         generated_at=STAMP,
         team_key="t.1",
-        team_name="Brian's Team",
+        team_name="Alex's Team",
         roster_slots={"RB": 1, "BN": 2},
         players=players,
         report=report,

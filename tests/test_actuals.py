@@ -169,9 +169,9 @@ def _sleeper_bye_bundle():
         "source": "sleeper",
         "synced_at": "2026-12-16T16:00:00Z",
         "league": {
-            "league_id": "1395854363380965376",
-            "league_key": "sleeper:1395854363380965376",
-            "name": "2026-ff-nyt",
+            "league_id": "1000000000000000042",
+            "league_key": "sleeper:1000000000000000042",
+            "name": "Harbor After Hours",
             "season": 2026,
             "week": 15,
             "num_teams": 4,
@@ -181,8 +181,8 @@ def _sleeper_bye_bundle():
                 "matchup_id": "1",
                 "week": 15,
                 "teams": [
-                    {"team_key": "sleeper:1395854363380965376.t.6", "points": 132.88},
-                    {"team_key": "sleeper:1395854363380965376.t.11", "points": 111.6},
+                    {"team_key": "sleeper:1000000000000000042.t.6", "points": 132.88},
+                    {"team_key": "sleeper:1000000000000000042.t.11", "points": 111.6},
                 ],
             }
         ],
@@ -191,7 +191,7 @@ def _sleeper_bye_bundle():
                 "native_id": "r6",
                 "native_player_key": "sleeper:r6",
                 "name": "Paired Starter",
-                "team_key": "sleeper:1395854363380965376.t.6",
+                "team_key": "sleeper:1000000000000000042.t.6",
                 "selected_position": "QB",
                 "points": 20.0,
             },
@@ -199,7 +199,7 @@ def _sleeper_bye_bundle():
                 "native_id": "r11",
                 "native_player_key": "sleeper:r11",
                 "name": "Paired Opponent",
-                "team_key": "sleeper:1395854363380965376.t.11",
+                "team_key": "sleeper:1000000000000000042.t.11",
                 "selected_position": "QB",
                 "points": 18.0,
             },
@@ -207,7 +207,7 @@ def _sleeper_bye_bundle():
                 "native_id": "r1",
                 "native_player_key": "sleeper:r1",
                 "name": "Bye Starter",
-                "team_key": "sleeper:1395854363380965376.t.1",
+                "team_key": "sleeper:1000000000000000042.t.1",
                 "selected_position": "QB",
                 "points": 10.0,
             },
@@ -215,7 +215,7 @@ def _sleeper_bye_bundle():
                 "native_id": "r7",
                 "native_player_key": "sleeper:r7",
                 "name": "Other Bye",
-                "team_key": "sleeper:1395854363380965376.t.7",
+                "team_key": "sleeper:1000000000000000042.t.7",
                 "selected_position": "QB",
                 "points": 12.0,
             },
@@ -227,10 +227,10 @@ def test_actuals_accepts_a_sleeper_bye_week_bundle():
     bundle = parse_actuals(_sleeper_bye_bundle(), season=2026)
     assert len(bundle.matchups) == 1
     assert {row["team_key"] for row in bundle.players} == {
-        "sleeper:1395854363380965376.t.6",
-        "sleeper:1395854363380965376.t.11",
-        "sleeper:1395854363380965376.t.1",
-        "sleeper:1395854363380965376.t.7",
+        "sleeper:1000000000000000042.t.6",
+        "sleeper:1000000000000000042.t.11",
+        "sleeper:1000000000000000042.t.1",
+        "sleeper:1000000000000000042.t.7",
     }
 
 
@@ -256,7 +256,7 @@ def test_actuals_rejects_sleeper_bye_week_with_an_extra_team():
             "native_id": "extra",
             "native_player_key": "sleeper:extra",
             "name": "Unknown",
-            "team_key": "sleeper:1395854363380965376.t.99",
+            "team_key": "sleeper:1000000000000000042.t.99",
             "selected_position": "BN",
             "points": 0.0,
         }

@@ -103,7 +103,7 @@ function mockTeams(teamCount: number, userSlot: number): DraftTeam[] {
     const isUser = draftSlot === userSlot - 1;
     return {
       id: draftSlot + 1,
-      name: isUser ? "Brian" : `CPU ${draftSlot + 1}`,
+      name: isUser ? "Your team" : `CPU ${draftSlot + 1}`,
       draft_slot: draftSlot,
       is_user: isUser,
     };
@@ -269,7 +269,7 @@ export function recordUserPick(
     throw new MockDomainError("mock_complete", "The mock draft is complete.");
   }
   if (!aggregate.next.is_user) {
-    throw new MockDomainError("not_user_turn", "Brian is not on the clock.");
+    throw new MockDomainError("not_user_turn", "You are not on the clock.");
   }
   const boardPlayer = board.players.find((player) => player.key === playerKey);
   if (!boardPlayer) {

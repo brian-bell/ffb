@@ -9,10 +9,11 @@ import { handleDraftApi } from "./draft-api";
 import { handleFreeAgentsApi } from "./free-agents-api";
 import { handleInseasonApi } from "./inseason-api";
 import { handleLeagueApi } from "./league-api";
+import { configuredDefaultLeague, type LeagueDefaultsEnv } from "./league-keys";
 import { handleLeaguesApi } from "./leagues-api";
 import { handleMockApi } from "./mock-api";
 
-export interface Env {
+export interface Env extends LeagueDefaultsEnv {
   ASSETS: Fetcher;
   BOARD: KVNamespace;
   DB: D1Database;
@@ -60,38 +61,37 @@ export default {
       return handleMockApi(request, env, pathname);
     }
 
-    // Sibling of any LeagueBundle ingest route — actuals only, closed v1 contract.
-    if (pathname === "/api/actuals") {
+    if (["/api/actuals", "/api/free-agents", "/api/inseason", "/api/leagues", "/api/league/bundle"].includes(pathname)
+      || pathname.startsWith("/api/inseason/")) {
       const denied = requireBearer(request, env);
       if (denied) return denied;
+      if (configuredDefaultLeague(env) === null) {
+        return json({ error: "league_not_configured", message: "Set the Worker Yahoo league binding." }, 503);
+      }
+    }
+
+    // Sibling of any LeagueBundle ingest route — actuals only, closed v1 contract.
+    if (pathname === "/api/actuals") {
       return handleActualsApi(request, env, url);
     }
 
     // Yahoo's unrostered pool, scraped by the Grok bot. KV only, closed v1 contract.
     if (pathname === "/api/free-agents") {
-      const denied = requireBearer(request, env);
-      if (denied) return denied;
       return handleFreeAgentsApi(request, env, url);
     }
 
     // In-season report envelopes (command center). KV only, closed v1 contract.
     if (pathname === "/api/inseason" || pathname.startsWith("/api/inseason/")) {
-      const denied = requireBearer(request, env);
-      if (denied) return denied;
       return handleInseasonApi(request, env, url, pathname);
     }
 
     // Which leagues the Worker holds a bundle for, for the /command picker.
     if (pathname === "/api/leagues") {
-      const denied = requireBearer(request, env);
-      if (denied) return denied;
       return handleLeaguesApi(request, env);
     }
 
     // LeagueBundle v2 ingest sink, one key per league. KV only.
     if (pathname === "/api/league/bundle") {
-      const denied = requireBearer(request, env);
-      if (denied) return denied;
       return handleLeagueApi(request, env, url);
     }
 

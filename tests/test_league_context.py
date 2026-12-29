@@ -16,7 +16,7 @@ class _Store:
 
 def _state(**changes):
     state = {
-        "league_key": "470.l.928421",
+        "league_key": "470.l.999999",
         "scoring_rules": [{"stat_key": "pass_yd", "points": 1.0}],
         "unmapped_scoring_rules": [],
         "roster_slots": [
@@ -37,8 +37,8 @@ def test_complete_fixture_context_supplies_scoring_roster_and_team_count():
     assert context.scoring.weights == {"pass_yd": 1.0}
     assert context.roster_slots == {"QB": 1, "W/T": 1, "BN": 5}
     assert context.num_teams == 10
-    assert context.scoring_provenance == "synced-yahoo:470.l.928421"
-    assert context.league_key == "yahoo:470.l.928421"
+    assert context.scoring_provenance == "synced-yahoo:470.l.999999"
+    assert context.league_key == "yahoo:470.l.999999"
     assert context.unmodeled_scoring == ()
 
 

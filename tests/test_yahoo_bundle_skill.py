@@ -36,14 +36,14 @@ def _capture():
             for i, slot in enumerate(RENDERED)
         ]
     return {
-        "league_id": "928421",
+        "league_id": "999999",
         "game_keys": ["470"],
-        "league_name": "MCFFL",
+        "league_name": "Harbor League",
         "week": 3,
         "roster_positions": POSITIONS,
         "scoring": [[s, label, "1"] for s, label in [*bb.STAT_MAP, *bb.UNMAPPED]],
         "teams": [
-            [str(i), "Turkey Supreme" if i == 9 else f"Team {i}", f"mgr{i}"] for i in range(1, 11)
+            [str(i), "Harbor Hawks" if i == 9 else f"Team {i}", f"mgr{i}"] for i in range(1, 11)
         ],
         "rosters": rosters,
         "slots": slots,
@@ -51,7 +51,7 @@ def _capture():
 
 
 def _build(capture):
-    return bb.build(capture, season=2026, user_team="Turkey Supreme", expect_teams=10)
+    return bb.build(capture, season=2026, user_team="Harbor Hawks", expect_teams=10)
 
 
 def _players(bundle):
@@ -115,7 +115,7 @@ def test_empty_rendered_slots_are_not_players():
 
 
 def _empty_qb_full_bench(capture, team="4"):
-    # 2026 week 7: Pardoe Crawdads started no QB. Yahoo renders the "(Empty)" QB
+    # 2026 week 7: Maple Meteors started no QB. Yahoo renders the "(Empty)" QB
     # row plus an eighth BN row, so all 15 players still fit on the roster.
     capture["slots"][team] = [*RENDERED[:13], "BN", "DEF", "BN"]
     rows = [r for r in capture["rosters"][team] if not r.startswith("QB|")]
@@ -219,12 +219,14 @@ def _export(capture, tmp_path, *, calls=2, piece=900, tamper=None):
     return path, hashlib.sha256(data).hexdigest()[:16], len(data)
 
 
-def _main(path, sha256, size, tmp_path):
+def _main(path, sha256, size, tmp_path, *, league_key="yahoo:470.l.999999"):
     out = tmp_path / "bundle.json"
     code = bb.main(
         [
             str(path),
             "--season=2026",
+            "--user-team=Harbor Hawks",
+            f"--league-key={league_key}",
             f"--out={out}",
             f"--expect-sha256={sha256}",
             f"--expect-bytes={size}",
@@ -314,3 +316,14 @@ def test_hash_and_length_are_required(tmp_path):
     path, _, _ = _export(_capture(), tmp_path)
     with pytest.raises(SystemExit):
         bb.main([str(path), "--season=2026", f"--out={tmp_path / 'b.json'}"])
+
+
+def test_builder_rejects_a_capture_for_a_different_configured_yahoo_league(tmp_path, capsys):
+    """validated capture bytes cannot select a different private league."""
+    path, digest, size = _export(_capture(), tmp_path)
+    code, output = _main(path, digest, size, tmp_path, league_key="yahoo:470.l.999998")
+    assert code == 1
+    assert not output.exists()
+    error = capsys.readouterr().err
+    assert "does not match the configured Yahoo league" in error
+    assert "999998" not in error

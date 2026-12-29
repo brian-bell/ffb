@@ -24,6 +24,11 @@ import duckdb
 
 from ffb import config, identity
 
+
+class LeagueSelectionUnavailable(ValueError):
+    """An implicit read cannot safely select a league."""
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS crosswalk (
     player_key VARCHAR PRIMARY KEY,   -- canonical id (nflverse mfl_id)
@@ -962,14 +967,7 @@ class Store:
         ]
 
     def resolve_league_key(self, season: int, league_key: str | None = None) -> str | None:
-        """Pick which stored league a read applies to.
-
-        An explicit key wins. Otherwise the season's only league is unambiguous;
-        when several are stored, the configured Yahoo league wins, and failing
-        that the most recently synced one, which is what a season-keyed
-        ``league_*`` used to leave behind. This default serves callers that
-        pass no league key.
-        """
+        """Resolve an explicit key, a sole league, or the configured Yahoo default."""
         if league_key is not None:
             return league_key
         keys = self.league_keys(season)
@@ -977,14 +975,13 @@ class Store:
             return keys[0]
         if not keys:
             return None
-        if config.YAHOO_LEAGUE_KEY in keys:
-            return config.YAHOO_LEAGUE_KEY
-        row = self.conn.execute(
-            "SELECT league_key FROM league_settings WHERE season = ? "
-            "ORDER BY synced_at DESC, league_key ASC LIMIT 1",
-            [season],
-        ).fetchone()
-        return row[0] if row else None
+        configured = config.configured_yahoo_key()
+        if configured in keys:
+            return configured
+        raise LeagueSelectionUnavailable(
+            "More than one league is stored. Set FFB_YAHOO_LEAGUE_KEY to the stored Yahoo key. "
+            f"Stored: {', '.join(keys)}."
+        )
 
     def replace_league_state(self, bundle: Any) -> dict[str, int]:
         """Atomically mirror a validated league bundle's state for one league.

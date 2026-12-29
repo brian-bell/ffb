@@ -1,7 +1,7 @@
 """Thin HTTP client for the tracker Worker.
 
 ``GET /api/actuals?season=&week=&league=`` returns the ``WeeklyActualsBundle``
-posted for that league (absent ``league`` is Yahoo MCFFL);
+posted for that league (omitting ``league`` selects the Worker default);
 ``GET /api/free-agents?season=&league=`` returns the posted ``FreeAgentsBundle``;
 ``GET /api/league/bundle`` returns the last accepted ``LeagueBundle`` and ``POST``
 replaces it; ``POST /api/inseason/{kind}`` stores one in-season report envelope.
@@ -50,7 +50,7 @@ class TrackerConfig:
         return cls(base_url=base_url, api_key=api_key)
 
     def __repr__(self) -> str:  # never echo the bearer key
-        return f"TrackerConfig(base_url={self.base_url!r}, api_key=<redacted>)"
+        return "TrackerConfig(base_url=<redacted>, api_key=<redacted>)"
 
 
 class TrackerPublishError(RuntimeError):
@@ -96,12 +96,7 @@ def fetch_free_agents(
     params: dict[str, Any] = {"season": season}
     if league_key:
         params["league"] = league_key
-    log.info(
-        "api request provider=tracker method=GET url=%s season=%s league=%s",
-        url,
-        season,
-        league_key,
-    )
+    log.info("api request provider=tracker method=GET")
     response = client.get(url, params=params, headers=_headers(cfg), timeout=30.0)
     log.info("api response provider=tracker status=%s", response.status_code)
     if response.status_code == 404:
@@ -126,13 +121,7 @@ def fetch_actuals(
     params: dict[str, Any] = {"season": season, "week": week}
     if league_key:
         params["league"] = league_key
-    log.info(
-        "api request provider=tracker method=GET url=%s season=%s week=%s league=%s",
-        url,
-        season,
-        week,
-        league_key,
-    )
+    log.info("api request provider=tracker method=GET")
     response = client.get(url, params=params, headers=_headers(cfg), timeout=30.0)
     log.info("api response provider=tracker status=%s", response.status_code)
     if response.status_code == 404:
@@ -147,7 +136,7 @@ def fetch_league_bundle(
     """Return the Worker's last accepted LeagueBundle, or ``None`` when none is stored."""
     url = f"{cfg.base_url}/api/league/bundle"
     params = {} if league_key is None else {"league": league_key}
-    log.info("api request provider=tracker method=GET url=%s league=%s", url, league_key)
+    log.info("api request provider=tracker method=GET")
     response = client.get(url, params=params, headers=_headers(cfg), timeout=30.0)
     log.info("api response provider=tracker status=%s", response.status_code)
     if response.status_code == 404:
@@ -170,13 +159,7 @@ def publish_inseason(
     kind = envelope["kind"]
     url = f"{cfg.base_url}/api/inseason/{kind}"
     params = {} if league_key is None else {"league": league_key}
-    log.info(
-        "api request provider=tracker method=POST url=%s season=%s week=%s league=%s",
-        url,
-        envelope.get("season"),
-        envelope.get("week"),
-        league_key,
-    )
+    log.info("api request provider=tracker method=POST")
     response = client.post(url, json=envelope, params=params, headers=_headers(cfg), timeout=60.0)
     log.info("api response provider=tracker status=%s", response.status_code)
     if response.status_code >= 400:
@@ -194,14 +177,7 @@ def publish_league_bundle(
     of raised. Every other rejection raises TrackerPublishError.
     """
     url = f"{cfg.base_url}/api/league/bundle"
-    league = bundle.get("league") if isinstance(bundle.get("league"), dict) else {}
-    log.info(
-        "api request provider=tracker method=POST url=%s league=%s week=%s synced_at=%s",
-        url,
-        league_key,
-        league.get("current_week"),
-        bundle.get("synced_at"),
-    )
+    log.info("api request provider=tracker method=POST")
     response = client.post(
         url,
         json=bundle,
@@ -223,13 +199,7 @@ def publish_actuals(
 ) -> Any:
     """POST one WeeklyActualsBundle to its league's slot; return the Worker's summary."""
     url = f"{cfg.base_url}/api/actuals"
-    log.info(
-        "api request provider=tracker method=POST url=%s season=%s week=%s league=%s",
-        url,
-        bundle.get("season"),
-        (bundle.get("league") or {}).get("week"),
-        league_key,
-    )
+    log.info("api request provider=tracker method=POST")
     response = client.post(
         url,
         json=bundle,

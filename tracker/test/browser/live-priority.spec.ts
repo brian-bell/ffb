@@ -13,18 +13,18 @@ test("own picks and undo update starter priority and bye warnings immediately", 
     { key: "rb-owned", name: "Owned RB", pos: "RB", rank: 5, bye: 8 },
   ].map(player => ({ ...fixture.players[0]!, ...player }));
   const initialPick: RecordedPick = {
-    overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Brian",
+    overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Alex",
     player_key: "rb-owned", player_name: "Owned RB", player_pos: "RB", player_team: "SFO", picked_at: "",
   };
   const initial: DraftState = {
     configured: true, revision: 1, complete: false,
     draft: { name: "Live draft", rounds: 8, team_count: 2 },
     teams: [
-      { id: 1, name: "Brian", draft_slot: 0, is_user: true },
+      { id: 1, name: "Alex", draft_slot: 0, is_user: true },
       { id: 2, name: "Other", draft_slot: 1, is_user: false },
     ],
     picks: [initialPick, { ...initialPick, overall_pick: 2, player_key: "owned-qb", player_name: "Owned QB", player_pos: "QB" }],
-    next: { overall_pick: 3, round: 1, round_pick: 2, team_id: 1, team_name: "Brian", is_user: true, direction: "forward" },
+    next: { overall_pick: 3, round: 1, round_pick: 2, team_id: 1, team_name: "Alex", is_user: true, direction: "forward" },
   };
   let state = initial;
   await page.route("**/api/board", route => route.fulfill({ json: { ...fixture, roster_slots: { ...fixture.roster_slots, QB: 2 }, players } }));
@@ -74,8 +74,8 @@ test("usable WR contribution leads a second TE and explains both on phone and de
   const state: DraftState = {
     configured: true, revision: 1,
     draft: { name: "Live", rounds: 6, team_count: 2 },
-    teams: [{ id: 1, name: "Brian", draft_slot: 0, is_user: true }, { id: 2, name: "Other", draft_slot: 1, is_user: false }],
-    picks: [{ overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Brian", player_key: "owned-te", player_name: "Owned TE", player_pos: "TE", player_team: "SFO", picked_at: "" }],
+    teams: [{ id: 1, name: "Alex", draft_slot: 0, is_user: true }, { id: 2, name: "Other", draft_slot: 1, is_user: false }],
+    picks: [{ overall_pick: 1, round: 1, round_pick: 1, team_id: 1, team_name: "Alex", player_key: "owned-te", player_name: "Owned TE", player_pos: "TE", player_team: "SFO", picked_at: "" }],
     next: { overall_pick: 2, round: 1, round_pick: 2, team_id: 2, team_name: "Other", is_user: false, direction: "forward" },
   };
   await page.route("**/api/board", route => route.fulfill({ json: { ...fixture, players, roster_slots: { WR: 1, TE: 1, "W/R/T": 1, BN: 3 } } }));

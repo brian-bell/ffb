@@ -4,7 +4,7 @@ SEASON ?= 2026
 # near-empty means a source degraded rather than a smaller draft pool.
 MIN_BOARD_PLAYERS ?= 100
 
-.PHONY: help init check-app test-backend-e2e refresh export-board deploy-board deploy-app deploy-all
+.PHONY: help init check-app test-backend-e2e refresh export-board deploy-board deploy-app deploy-all require-deploy-config
 
 help:
 	@echo "make init          Install Python and tracker dependencies"
@@ -34,13 +34,19 @@ refresh:
 export-board:
 	uv run ffb board export $(SEASON) --output-dir exports
 
-deploy-board: export-board
+require-deploy-config:
+	@test -n "$$FFB_WRANGLER_CONFIG" && test -f "$$FFB_WRANGLER_CONFIG" && ! test "$$FFB_WRANGLER_CONFIG" -ef tracker/wrangler.jsonc || { echo 'Set FFB_WRANGLER_CONFIG to your private deployment config.' >&2; exit 1; }
+	@node tracker/scripts/private-deploy-config.mjs
+
+deploy-board: require-deploy-config export-board
 	test -s exports/board.json
 	uv run python -c "import json,sys; n=len(json.load(open('exports/board.json')).get('players') or []); sys.exit(0 if n >= $(MIN_BOARD_PLAYERS) else f'exports/board.json holds {n} player(s), under MIN_BOARD_PLAYERS=$(MIN_BOARD_PLAYERS); refusing to publish')"
-	$(TRACKER) run publish:board:remote
+	cd tracker && npx wrangler kv key put --config "$$FFB_WRANGLER_CONFIG" --binding BOARD board:current --path ../exports/board.json --remote --preview false
 
-deploy-app: check-app
-	cd tracker && npx wrangler d1 migrations apply ffb-tracker --remote
-	$(TRACKER) run deploy
+deploy-app: require-deploy-config check-app
+	@cd tracker && { names=$$(npx wrangler secret list --config "$$FFB_WRANGLER_CONFIG" --format json 2>/dev/null) || { echo "Cannot read the target Worker’s secret names." >&2; exit 1; }; printf '%s' "$$names" | node scripts/private-deploy-config.mjs --check-secrets; }
+	cd tracker && npx wrangler d1 migrations apply DB --config "$$FFB_WRANGLER_CONFIG" --remote
+	$(TRACKER) run build:client
+	cd tracker && npx wrangler deploy --config "$$FFB_WRANGLER_CONFIG"
 
 deploy-all: deploy-app deploy-board

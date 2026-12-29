@@ -3,7 +3,6 @@ name = "ffb"
 version = "0.1.0"
 description = "Fantasy football pipeline: projections -> DuckDB -> ranked CLI"
 readme = "README.md"
-authors = [{ name = "Brian Bell", email = "bellbm@gmail.com" }]
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=1.1",

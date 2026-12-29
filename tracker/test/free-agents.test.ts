@@ -131,7 +131,7 @@ describe("Worker /api/free-agents", () => {
   it("serves the default Yahoo league without ?league=", async () => {
     const bundle = clone();
     bundle.source = "yahoo";
-    bundle.league = { ...bundle.league, league_id: "928421", league_key: "470.l.928421", season: 2026 };
+    bundle.league = { ...bundle.league, league_id: "999999", league_key: "470.l.999999", season: 2026 };
     const posted = await post(bundle);
     expect(posted.status).toBe(200);
     expect(await posted.json()).toMatchObject({ key: freeAgentsKey(2026, DEFAULT_LEAGUE_KEY) });
@@ -158,7 +158,7 @@ describe("Worker /api/free-agents", () => {
     });
     expect(blank.status).toBe(400);
     expect(await blank.json()).toMatchObject({ error: "invalid_request" });
-    const mismatch = await post(fixture, "?league=sleeper%3A1395854363380965376");
+    const mismatch = await post(fixture, "?league=sleeper%3A1000000000000000042");
     expect(mismatch.status).toBe(400);
     expect(await mismatch.json()).toMatchObject({ error: "invalid_free_agents" });
   });

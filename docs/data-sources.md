@@ -568,14 +568,12 @@ are not ingested today.
 ### Sleeper league (second-league lineup spike)
 
 `src/ffb/sources/sleeper_league.py`. Thin live source for
-Brian's Sleeper league; `fetch` returns a validated `LeagueBundle`, the same
-contract Yahoo emits. **Not** a multi-platform framework. Yahoo remains the
-occupant of DuckDB `league_*` and Worker `league:bundle:current`.
+a configured Sleeper league; `fetch` returns a validated `LeagueBundle`, the same
+contract Yahoo emits. Both leagues share DuckDB `league_*` tables and
+Worker KV through their own league partitions.
 
-- **Identities** (verified via API): username `brianbell84`, user_id
-  `1395866680286003200`, league `2026-ff-nyt`, league_id
-  `1395854363380965376`. Namespaced key: `sleeper:1395854363380965376`
-  (Yahoo mcffl is `yahoo:470.l.928421`).
+- **Identities** are provided privately. Fixtures use fictional league and
+  user identifiers and preserve owner-to-roster relationships.
 - **Env** — `FFB_SLEEPER_LEAGUE_ID` and `FFB_SLEEPER_USER_ID`. No OAuth.
 - **Endpoints**
   ```
@@ -656,8 +654,8 @@ occupant of DuckDB `league_*` and Worker `league:bundle:current`.
   `--publish` / `--force` work for Sleeper and land in its own slots.
 
 ```sh
-export FFB_SLEEPER_LEAGUE_ID=1395854363380965376
-export FFB_SLEEPER_USER_ID=1395866680286003200
+export FFB_SLEEPER_LEAGUE_ID=1000000000000000042
+export FFB_SLEEPER_USER_ID=1000000000000000007
 uv run ffb season sync 2026 --week 2          # weekly projections + injuries
 # Reuses snapshots/sleeper/players_nfl.json when present (from injuries sync)
 uv run ffb lineup 2026 --league sleeper       # always a live fetch

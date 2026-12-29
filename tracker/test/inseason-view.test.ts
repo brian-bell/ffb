@@ -56,7 +56,7 @@ function fresh(): { view: InseasonView; cards: Cards } {
   const view: InseasonView = {
     season: 2026,
     week: 2,
-    league_key: "sleeper:1395854363380965376",
+    league_key: "sleeper:1000000000000000042",
     server_now: "2026-09-20T15:40:00Z",
     league: { synced_at: "2026-09-20T12:22:00Z", current_week: 2 },
     actuals_available: { "1": true },
@@ -239,7 +239,7 @@ describe("cardFreshness", () => {
     {
       name: "waivers missing for a Yahoo league",
       kind: "waivers",
-      mutate: (view) => { view.cards.waivers.envelope = null; view.league_key = "yahoo:470.l.928421"; },
+      mutate: (view) => { view.cards.waivers.envelope = null; view.league_key = "yahoo:470.l.999999"; },
       expected: { state: "missing", reason: "Not published for week 2" },
     },
     {

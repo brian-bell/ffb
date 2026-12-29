@@ -38,9 +38,9 @@ describe("parseActuals", () => {
       source: "sleeper",
       synced_at: "2026-12-16T16:00:00Z",
       league: {
-        league_id: "1395854363380965376",
-        league_key: "sleeper:1395854363380965376",
-        name: "2026-ff-nyt",
+        league_id: "1000000000000000042",
+        league_key: "sleeper:1000000000000000042",
+        name: "Harbor After Hours",
         season: 2026,
         week: 15,
         num_teams: 4,
@@ -50,8 +50,8 @@ describe("parseActuals", () => {
           matchup_id: "1",
           week: 15,
           teams: [
-            { team_key: "sleeper:1395854363380965376.t.6", points: 132.88 },
-            { team_key: "sleeper:1395854363380965376.t.11", points: 111.6 },
+            { team_key: "sleeper:1000000000000000042.t.6", points: 132.88 },
+            { team_key: "sleeper:1000000000000000042.t.11", points: 111.6 },
           ],
         },
       ],
@@ -60,7 +60,7 @@ describe("parseActuals", () => {
           native_id: "r6",
           native_player_key: "sleeper:r6",
           name: "Paired Starter",
-          team_key: "sleeper:1395854363380965376.t.6",
+          team_key: "sleeper:1000000000000000042.t.6",
           selected_position: "QB",
           points: 20,
         },
@@ -68,7 +68,7 @@ describe("parseActuals", () => {
           native_id: "r11",
           native_player_key: "sleeper:r11",
           name: "Paired Opponent",
-          team_key: "sleeper:1395854363380965376.t.11",
+          team_key: "sleeper:1000000000000000042.t.11",
           selected_position: "QB",
           points: 18,
         },
@@ -76,7 +76,7 @@ describe("parseActuals", () => {
           native_id: "r1",
           native_player_key: "sleeper:r1",
           name: "Bye Starter",
-          team_key: "sleeper:1395854363380965376.t.1",
+          team_key: "sleeper:1000000000000000042.t.1",
           selected_position: "QB",
           points: 10,
         },
@@ -84,7 +84,7 @@ describe("parseActuals", () => {
           native_id: "r7",
           native_player_key: "sleeper:r7",
           name: "Other Bye",
-          team_key: "sleeper:1395854363380965376.t.7",
+          team_key: "sleeper:1000000000000000042.t.7",
           selected_position: "QB",
           points: 12,
         },
@@ -110,7 +110,7 @@ describe("parseActuals", () => {
   it("rejects a Sleeper bye-week bundle missing a team, with an extra team, or with no matchups", () => {
     const missing = sleeperByeBundle();
     missing.players = (missing.players as Array<Record<string, unknown>>).filter(
-      (row) => row.team_key !== "sleeper:1395854363380965376.t.7",
+      (row) => row.team_key !== "sleeper:1000000000000000042.t.7",
     );
     expect(parseActuals(missing, { season: 2026 }).ok).toBe(false);
 
@@ -119,7 +119,7 @@ describe("parseActuals", () => {
       native_id: "extra",
       native_player_key: "sleeper:extra",
       name: "Unknown",
-      team_key: "sleeper:1395854363380965376.t.99",
+      team_key: "sleeper:1000000000000000042.t.99",
       selected_position: "BN",
       points: 0,
     });
@@ -205,14 +205,14 @@ describe("Worker /api/actuals", () => {
     expect(await legacy.json()).toEqual({ legacy: true });
 
     const sleeperOnly = await SELF.fetch(
-      "https://x/api/actuals?season=2026&week=2&league=sleeper%3A1395854363380965376",
+      "https://x/api/actuals?season=2026&week=2&league=sleeper%3A1000000000000000042",
       { headers: bearer(KEY) },
     );
     expect(sleeperOnly.status).toBe(404);
 
     const bundle = structuredClone(fixture) as unknown as WeeklyActualsBundle;
     bundle.source = "yahoo";
-    bundle.league = { ...bundle.league, league_id: "928421", league_key: "470.l.928421", season: 2026, week: 2 };
+    bundle.league = { ...bundle.league, league_id: "999999", league_key: "470.l.999999", season: 2026, week: 2 };
     bundle.matchups = bundle.matchups.map((matchup) => ({ ...matchup, week: 2 }));
     const posted = await SELF.fetch("https://x/api/actuals", {
       method: "POST",
@@ -233,10 +233,10 @@ describe("Worker /api/actuals", () => {
     bundle.source = "sleeper";
     bundle.league = {
       ...bundle.league,
-      league_id: "1395854363380965376",
-      league_key: "sleeper:1395854363380965376",
+      league_id: "1000000000000000042",
+      league_key: "sleeper:1000000000000000042",
     };
-    const sleeper = "sleeper:1395854363380965376";
+    const sleeper = "sleeper:1000000000000000042";
     const posted = await SELF.fetch("https://x/api/actuals", {
       method: "POST",
       headers: { ...bearer(KEY), "content-type": "application/json" },
@@ -266,7 +266,7 @@ describe("Worker /api/actuals", () => {
     expect(await blank.json()).toMatchObject({ error: "invalid_request" });
 
     const mismatch = await SELF.fetch(
-      "https://x/api/actuals?league=sleeper%3A1395854363380965376",
+      "https://x/api/actuals?league=sleeper%3A1000000000000000042",
       {
         method: "POST",
         headers: { ...bearer(KEY), "content-type": "application/json" },
@@ -280,8 +280,8 @@ describe("Worker /api/actuals", () => {
   it("makes a non-default Yahoo bundle name its slot, then serves it there", async () => {
     const bundle = structuredClone(fixture) as unknown as WeeklyActualsBundle;
     bundle.source = "yahoo";
-    bundle.league = { ...bundle.league, league_id: "928421", league_key: "461.l.928421" };
-    const stale = "yahoo:461.l.928421";
+    bundle.league = { ...bundle.league, league_id: "999999", league_key: "461.l.999999" };
+    const stale = "yahoo:461.l.999999";
     const unnamed = await SELF.fetch("https://x/api/actuals", {
       method: "POST",
       headers: { ...bearer(KEY), "content-type": "application/json" },
@@ -300,20 +300,19 @@ describe("Worker /api/actuals", () => {
     expect(await named.json()).toMatchObject({ key: actualsKey(2024, 1, stale) });
   });
 
-  it("serves a v1 blob to any Yahoo league, never to Sleeper", async () => {
-    await env.BOARD.put(actualsKeyV1(2025, 3), JSON.stringify({ legacy: 2025 }));
-    const prior = await SELF.fetch(
-      `https://x/api/actuals?season=2025&week=3&league=${encodeURIComponent("yahoo:461.l.928421")}`,
-      { headers: bearer(KEY) },
-    );
+  it("serves legacy actuals to their historical Yahoo key but not another league", async () => {
+    const historicalKey = "461.l.999999";
+    const historical = { ...fixture, source: "yahoo", league: {
+      ...fixtureJson.league, league_key: historicalKey, league_id: "999999",
+    } };
+    await env.BOARD.put(actualsKeyV1(historical.league.season, historical.league.week), JSON.stringify(historical));
+    const url = `https://x/api/actuals?season=${historical.league.season}&week=${historical.league.week}`;
+    const read = (key: string) => SELF.fetch(`${url}&league=${encodeURIComponent(key)}`, { headers: bearer(KEY) });
+    const prior = await read(`yahoo:${historicalKey}`);
     expect(prior.status).toBe(200);
-    expect(await prior.json()).toEqual({ legacy: 2025 });
-
-    const sleeper = await SELF.fetch(
-      "https://x/api/actuals?season=2025&week=3&league=sleeper%3A1395854363380965376",
-      { headers: bearer(KEY) },
-    );
-    expect(sleeper.status).toBe(404);
+    expect(await prior.json()).toEqual(historical);
+    expect((await read("yahoo:470.l.999998")).status).toBe(404);
+    expect((await read("sleeper:1000000000000000042")).status).toBe(404);
   });
 
   it("rejects GET without season and week (400)", async () => {
@@ -332,16 +331,16 @@ describe("Worker /api/actuals", () => {
 
 describe("actualsReadKeys", () => {
   it("falls back to v1 only for Yahoo leagues", () => {
-    expect(actualsReadKeys(2026, 2)).toEqual([
+    expect(actualsReadKeys(2026, 2, DEFAULT_LEAGUE_KEY)).toEqual([
       actualsKey(2026, 2, DEFAULT_LEAGUE_KEY),
       actualsKeyV1(2026, 2),
     ]);
-    expect(actualsReadKeys(2025, 2, "yahoo:461.l.928421")).toEqual([
-      actualsKey(2025, 2, "yahoo:461.l.928421"),
+    expect(actualsReadKeys(2025, 2, "yahoo:461.l.999999")).toEqual([
+      actualsKey(2025, 2, "yahoo:461.l.999999"),
       actualsKeyV1(2025, 2),
     ]);
-    expect(actualsReadKeys(2026, 2, "sleeper:1395854363380965376")).toEqual([
-      actualsKey(2026, 2, "sleeper:1395854363380965376"),
+    expect(actualsReadKeys(2026, 2, "sleeper:1000000000000000042")).toEqual([
+      actualsKey(2026, 2, "sleeper:1000000000000000042"),
     ]);
   });
 });

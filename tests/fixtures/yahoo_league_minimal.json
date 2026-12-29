@@ -15,6 +15,6 @@
     "unmapped_scoring_rules": [],
     "provider_settings": {}
   },
-  "teams": [{"team_id": "1", "team_key": "1.l.mock-1.t.1", "name": "Brian's Team", "managers": ["Brian"], "is_user_team": true}],
+  "teams": [{"team_id": "1", "team_key": "1.l.mock-1.t.1", "name": "Alex's Team", "managers": ["Alex"], "is_user_team": true}],
   "rosters": [{"team_key": "1.l.mock-1.t.1", "week": 1, "players": []}]
 }

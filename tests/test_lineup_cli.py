@@ -102,7 +102,7 @@ def test_lineup_recommends_bench_rb_over_current_starter(tmp_path):
     assert result.exit_code == 0, result.output
     output = " ".join(result.output.split())
     assert "Week 1" in result.output
-    assert "Brian's Team" in result.output
+    assert "Alex's Team" in result.output
     assert "Derrick Henry" in result.output
     assert "Slow Back" in result.output
     assert "Start" in result.output

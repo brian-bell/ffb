@@ -3,8 +3,8 @@ import { makeSetupStore, nextSetupDialog, setupValidation, teamOptionsFromSetup,
 
 describe("teamsFromSetup", () => {
   it("turns the guided newline form into ordered team input without blank slots", () => {
-    expect(teamsFromSetup(" Brian \n\nTeam 1\nTeam 2 ", "Team 1")).toEqual([
-      { name: "Brian", is_user: false },
+    expect(teamsFromSetup(" Alex \n\nTeam 1\nTeam 2 ", "Team 1")).toEqual([
+      { name: "Alex", is_user: false },
       { name: "Team 1", is_user: true },
       { name: "Team 2", is_user: false },
     ]);
@@ -13,29 +13,29 @@ describe("teamsFromSetup", () => {
 
 describe("teamOptionsFromSetup", () => {
   it("preserves literal team names and the selected choice as plain data", () => {
-    expect(teamOptionsFromSetup('Team "One"\n<script>\nBrian\'s Team', "Brian's Team")).toEqual([
+    expect(teamOptionsFromSetup('Team "One"\n<script>\nAlex\'s Team', "Alex's Team")).toEqual([
       { name: 'Team "One"', selected: false },
       { name: "<script>", selected: false },
-      { name: "Brian's Team", selected: true },
+      { name: "Alex's Team", selected: true },
     ]);
   });
 });
 
 describe("validateSetup", () => {
   it("explains incomplete setup before making a request", () => {
-    expect(validateSetup("Brian", "Brian")).toMatch(/at least two/i);
-    expect(validateSetup("Brian\nTeam 1", "")).toMatch(/choose/i);
-    expect(validateSetup("Brian\n brian ", "Brian")).toMatch(/unique/i);
+    expect(validateSetup("Alex", "Alex")).toMatch(/at least two/i);
+    expect(validateSetup("Alex\nTeam 1", "")).toMatch(/choose/i);
+    expect(validateSetup("Alex\n alex ", "Alex")).toMatch(/unique/i);
   });
 
   it("accepts two distinct ordered teams and a selected owner", () => {
-    expect(validateSetup("Brian\nTeam 1", "Brian")).toBeNull();
+    expect(validateSetup("Alex\nTeam 1", "Alex")).toBeNull();
   });
 
   it("identifies the field that needs attention", () => {
-    expect(setupValidation("Brian", "Brian")).toMatchObject({ field: "teams" });
-    expect(setupValidation("Brian\nTeam 1", "")).toMatchObject({ field: "user_team" });
-    expect(setupValidation("Brian\nTeam 1", "Brian", 0)).toMatchObject({ field: "rounds" });
+    expect(setupValidation("Alex", "Alex")).toMatchObject({ field: "teams" });
+    expect(setupValidation("Alex\nTeam 1", "")).toMatchObject({ field: "user_team" });
+    expect(setupValidation("Alex\nTeam 1", "Alex", 0)).toMatchObject({ field: "rounds" });
   });
 });
 
@@ -61,7 +61,7 @@ describe("makeSetupStore", () => {
       name: "Home league",
       rounds: 15,
       teams: [
-        { name: "Brian", is_user: true },
+        { name: "Alex", is_user: true },
         { name: "Opponent", is_user: false },
       ],
     };
@@ -76,7 +76,7 @@ describe("makeSetupStore", () => {
       getItem: () => JSON.stringify({
         name: "Broken",
         teams: [
-          { name: "Brian", is_user: true },
+          { name: "Alex", is_user: true },
           { name: "Opponent", is_user: false },
         ],
       }),

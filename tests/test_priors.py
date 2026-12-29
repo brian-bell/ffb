@@ -34,8 +34,8 @@ SLEEPER_SCORING = ScoringConfig(
 )
 HALF = ScoringConfig(weights={"rec": 0.5, "rec_yd": 0.1, "sack": 1.0, "pts_allow_14_20": 1.0})
 FULL = ScoringConfig(weights={"rec": 1.0, "rec_yd": 0.1, "sack": 1.0, "pts_allow_14_20": 1.0})
-YAHOO = "yahoo:470.l.928421"
-SLEEPER = "sleeper:1395854363380965376"
+YAHOO = "yahoo:470.l.999999"
+SLEEPER = "sleeper:1000000000000000042"
 KICK = "2024-09-06T00:20:00Z"
 AFTER = "2024-09-10T03:45:16Z"
 
@@ -710,7 +710,11 @@ def test_priors_cli_replays_snapshots_and_waivers_stay_on_sleeper(tmp_path, monk
     assert yahoo.exit_code == 1
     assert "Sleeper leagues only" in yahoo.output
 
-    missing = runner.invoke(app, ["calibrate", "waivers", "2024", "--week", "1"], env=env)
+    missing = runner.invoke(
+        app,
+        ["calibrate", "waivers", "2024", "--week", "1"],
+        env={**env, "FFB_SLEEPER_LEAGUE_ID": SLEEPER.split(":", 1)[1]},
+    )
     assert missing.exit_code == 1
     assert "ffb league sync 2024 --league sleeper" in missing.output
 
@@ -764,7 +768,7 @@ def _sleeper_bundle():
         rosters=load("rosters.json"),
         users=load("users.json"),
         state=load("state_nfl.json"),
-        user_id="1395866680286003200",
+        user_id="1000000000000000007",
         season=2026,
         synced_at="2026-09-17T12:00:00Z",
         players_by_id=load("players.json"),

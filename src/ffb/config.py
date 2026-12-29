@@ -11,6 +11,8 @@ sites) so that swap stays one edit.
 
 from __future__ import annotations
 
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -159,8 +161,7 @@ ESPN_PRO_TEAM_MAP = {
 # Yahoo NFL team-defense player ids (``nfl.p.1000NN``), keyed by Yahoo's own id.
 # Yahoo numbers its D/ST players by its NFL team id, which happens to follow
 # the same historical order as ESPN's pro team ids, but this table is Yahoo's
-# contract and is kept separate. Confirmed live: 100014 Rams (Brian's week 2-4
-# bundles). Ids outside this table, including 100031/100032, are not defenses.
+# contract and is kept separate. IDs outside this table, including 100031/100032, are not defenses.
 YAHOO_DEFENSE_PLAYER_IDS = {
     100001: "ATL",
     100002: "BUF",
@@ -200,10 +201,28 @@ YAHOO_DEFENSE_PLAYER_IDS = {
 # the partition key DuckDB league_* and Worker KV are keyed by, so two leagues
 # coexist in one season. A bundle's own ``league.league_key`` is the provider's
 # raw key; namespaced_league_key turns the pair into this form.
-YAHOO_LEAGUE_KEY = "yahoo:470.l.928421"
-SLEEPER_LEAGUE_ID = "1395854363380965376"
-SLEEPER_USER_ID = "1395866680286003200"
+# Public offline example identities; never use these for provider requests.
+YAHOO_LEAGUE_KEY = "yahoo:470.l.999999"
+SLEEPER_LEAGUE_ID = "1000000000000000042"
+SLEEPER_USER_ID = "1000000000000000007"
 SLEEPER_LEAGUE_KEY = f"sleeper:{SLEEPER_LEAGUE_ID}"
+
+
+def configured_yahoo_key() -> str | None:
+    """Read the operator's Yahoo key without capturing it at module import."""
+    raw = os.environ.get("FFB_YAHOO_LEAGUE_KEY", "").strip().removeprefix("yahoo:")
+    return f"yahoo:{raw}" if re.fullmatch(r"[0-9]+\.l\.[0-9]+", raw) else None
+
+
+def yahoo_legacy_key() -> str:
+    """The private owner of flat snapshots, or the offline example partition."""
+    return configured_yahoo_key() or YAHOO_LEAGUE_KEY
+
+
+def configured_sleeper_key() -> str | None:
+    raw = os.environ.get("FFB_SLEEPER_LEAGUE_ID", "").strip()
+    return f"sleeper:{raw}" if re.fullmatch(r"[0-9]+", raw) else None
+
 
 # Bundle sources that describe the Yahoo league LEAGUE_SCORING / LEAGUE_ROSTER_SLOTS
 # were written for. "fixture" is a Yahoo-shaped mock, so it shares the namespace.

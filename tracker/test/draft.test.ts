@@ -5,7 +5,7 @@ describe("nextPick", () => {
   it("derives the snake turn at a round boundary", () => {
     const teams = [
       { id: 1, name: "A", draft_slot: 0, is_user: false },
-      { id: 2, name: "Brian", draft_slot: 1, is_user: true },
+      { id: 2, name: "Alex", draft_slot: 1, is_user: true },
       { id: 3, name: "C", draft_slot: 2, is_user: false },
       { id: 4, name: "D", draft_slot: 3, is_user: false },
     ];
@@ -15,7 +15,7 @@ describe("nextPick", () => {
       round: 1,
       round_pick: 2,
       team_id: 2,
-      team_name: "Brian",
+      team_name: "Alex",
       is_user: true,
       direction: "forward",
     });

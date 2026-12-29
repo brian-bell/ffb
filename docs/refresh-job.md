@@ -26,19 +26,21 @@ explains why the cadence and command order are what they are.
 
 | League | Full key | League state comes from |
 | --- | --- | --- |
-| Yahoo MCFFL (Turkey Supreme) | `yahoo:470.l.928421` | The live Yahoo UI, captured by the `yahoo-league-bundle` skill and POSTed to the tracker; the CLI imports it with `--from-tracker` |
+| Yahoo | `FFB_YAHOO_LEAGUE_KEY` or the authenticated directory default | The live Yahoo UI, captured by the `yahoo-league-bundle` skill and POSTed to the tracker; the CLI imports it with `--from-tracker` |
 | Sleeper | `sleeper:$FFB_SLEEPER_LEAGUE_ID` | The live Sleeper API; `make refresh` re-posts the bundle when the tracker's copy is stale |
 
 ## Environment
 
-`.env` at the repository root must define:
+Use the [private operator setup](operations.md#private-operator-setup) and set:
 
 | Name | Use |
 | --- | --- |
-| `FFB_TRACKER_URL` | Tracker base URL (`https://ffb.bbell.dev`) |
-| `FFB_TRACKER_API_KEY` | Bearer token for every tracker route, reads included |
+| `FFB_TRACKER_URL` | Tracker base URL (`https://tracker.example.test`) |
+| `FFB_TRACKER_API_KEY` | Bearer token for every data route, reads included |
+| `FFB_YAHOO_LEAGUE_KEY` | Optional for refresh discovery; use the existing key to keep CLI snapshots in place |
+| `FFB_YAHOO_LEAGUE_URL` / `FFB_YAHOO_TEAM_NAME` | Signed-in league page and exact user team for capture |
 | `FFB_SLEEPER_LEAGUE_ID` | Sleeper league id |
-| `FFB_SLEEPER_USER_ID` | Brian's Sleeper user id |
+| `FFB_SLEEPER_USER_ID` | Sleeper user ID |
 | `ANTHROPIC_API_KEY` | Digest narrative; without it digests publish with no narrative |
 
 A missing `.env` or missing tracker/Sleeper key is a hard failure: stop and
@@ -60,12 +62,11 @@ curl -fsS -A "$UA" -H "Authorization: Bearer $FFB_TRACKER_API_KEY" "$FFB_TRACKER
 
 ## Yahoo sign-in
 
-Before any Yahoo scrape, actuals pull, or LeagueBundle capture, open MCFFL
-first in the Claude in Chrome extension (`navigate`):
-`https://football.fantasysports.yahoo.com/f1/928421`. If the page is signed
-out, or it shows login, passkey, QR, or SSO, stop and notify Brian. Do not
+Before any Yahoo scrape, actuals pull, or LeagueBundle capture, open the privately configured
+`FFB_YAHOO_LEAGUE_URL` in the signed-in browser. If the page is signed
+out, or it shows login, passkey, QR, or SSO, stop and notify the operator. Do not
 leave the Yahoo half silently undone, and do not use a cookie-seed workaround.
-After he signs in, resume in this order:
+After they sign in, resume in this order:
 
 1. POST the `W-1` Yahoo actuals ([Wednesday](#wednesday-week-roll)).
 2. POST the LeagueBundle with the
@@ -131,7 +132,7 @@ Other options, combined in one quoted `ARGS` string:
   (`[yahoo-…] skipped: … bundle is STALE`), and ends with:
 
   ```text
-  next: yahoo:470.l.928421 bundle is STALE; run the yahoo-league-bundle skill, then: make refresh ARGS="--skip-sync --yahoo-only --week W"
+  next: Yahoo bundle is STALE; run the yahoo-league-bundle skill, then: make refresh ARGS="--skip-sync --yahoo-only --week W"
   ```
 
   `make refresh` still exits 0. The script exits 3, but make cannot forward
@@ -173,8 +174,8 @@ Computer-use grants for Chrome are refused in scheduled runs, and
 JavaScript.
 
 - Team page for a past week:
-  `https://football.fantasysports.yahoo.com/f1/928421/<team_id>/team?week=<W-1>`
-  (team ids 1–10; Brian is 9). The page without `?week=` shows the live week's
+  `$FFB_YAHOO_LEAGUE_URL/<team_id>/team?week=<W-1>`
+  (use the team IDs from the league page). The page without `?week=` shows the live week's
   partial points. Never use it for actuals.
 - Cells in each `table tbody tr` `td`: `[0]` slot (`QB`, `RB`, `WR`, `TE`,
   `W/T`, `W/R/T`, `BN`, `DEF`); `[1]` player text such as
@@ -192,11 +193,11 @@ JavaScript.
   ```text
   {schema_version: 2, source: "yahoo", synced_at,
    league: {league_id, league_key, name, season, week, num_teams},
-   matchups: [{matchup_id, week, teams: [{team_key: "470.l.928421.t.N", points}]}],
+   matchups: [{matchup_id, week, teams: [{team_key: "470.l.999999.t.N", points}]}],
    players: [{native_id, native_player_key, name, team_key, selected_position, points}]}
   ```
 
-POST it to `/api/actuals?league=yahoo:470.l.928421` with the browser
+POST it to `/api/actuals?league=<namespaced Yahoo key>` with the browser
 User-Agent. The contract is in [grok-bot-prompt.md](grok-bot-prompt.md) and
 [tracker.md](tracker.md).
 

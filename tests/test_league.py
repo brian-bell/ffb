@@ -168,8 +168,8 @@ def _stored(store, *, league_key, source, name, synced_at, season=2024):
     store.replace_league_state(parse_bundle(data, season=season))
 
 
-def test_resolve_league_key_prefers_explicit_then_yahoo_then_most_recent_sync(store):
-    """Callers that predate the --league selector must keep last-sync-wins behavior."""
+def test_resolve_league_key_requires_config_for_ambiguous_season(store):
+    """a more recent sync does not decide which league is scored."""
     _stored(
         store,
         league_key="1.l.older",
@@ -186,33 +186,39 @@ def test_resolve_league_key_prefers_explicit_then_yahoo_then_most_recent_sync(st
         name="Newer",
         synced_at="2026-09-10T00:00:00Z",
     )
-    # Alphabetically first is "1.l.newer", but recency is what decides.
     assert store.league_keys(2024) == ["yahoo:1.l.newer", "yahoo:1.l.older"]
-    assert store.resolve_league_key(2024) == "yahoo:1.l.newer"
+    with pytest.raises(ValueError, match="FFB_YAHOO_LEAGUE_KEY"):
+        store.resolve_league_key(2024)
     assert store.resolve_league_key(2024, "yahoo:1.l.older") == "yahoo:1.l.older"
 
 
-def test_replace_league_state_scopes_to_one_league(store):
+def test_replace_league_state_scopes_to_one_league(store, monkeypatch):
     """Syncing one league must not delete another league's state for the season."""
     _stored(
         store,
-        league_key="470.l.928421",
+        league_key="470.l.999999",
         source="yahoo",
         name="Yahoo",
         synced_at="2026-09-01T00:00:00Z",
     )
     _stored(
         store,
-        league_key="1395854363380965376",
+        league_key="1000000000000000042",
         source="sleeper",
         name="Sleeper",
         synced_at="2026-09-10T00:00:00Z",
     )
     assert store.league_keys(2024) == [
-        "sleeper:1395854363380965376",
-        "yahoo:470.l.928421",
+        "sleeper:1000000000000000042",
+        "yahoo:470.l.999999",
     ]
-    # The configured Yahoo league stays the default even though Sleeper is newer.
+    with pytest.raises(ValueError, match="FFB_YAHOO_LEAGUE_KEY"):
+        store.resolve_league_key(2024)
+    monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", "470.l.999998")
+    with pytest.raises(ValueError, match="FFB_YAHOO_LEAGUE_KEY") as exc:
+        store.resolve_league_key(2024)
+    assert "999998" not in str(exc.value)
+    monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", config.YAHOO_LEAGUE_KEY)
     assert store.resolve_league_key(2024) == config.YAHOO_LEAGUE_KEY
     assert store.league_context(2024, config.YAHOO_LEAGUE_KEY)["name"] == "Yahoo"
     assert store.league_context(2024, config.SLEEPER_LEAGUE_KEY)["name"] == "Sleeper"
@@ -220,7 +226,7 @@ def test_replace_league_state_scopes_to_one_league(store):
     # Re-syncing Yahoo replaces only Yahoo.
     _stored(
         store,
-        league_key="470.l.928421",
+        league_key="470.l.999999",
         source="yahoo",
         name="Yahoo Again",
         synced_at="2026-09-12T00:00:00Z",

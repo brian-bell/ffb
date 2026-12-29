@@ -10,9 +10,9 @@ function player(key: string, pos: string, points: number | null, rank = 1): Play
 }
 function state(players: Player[]): DraftState {
   return { configured: true, revision: 0,
-    teams: [{ id: 1, name: "Brian", draft_slot: 0, is_user: true }],
+    teams: [{ id: 1, name: "Alex", draft_slot: 0, is_user: true }],
     picks: players.map((p, i) => ({ overall_pick: i + 1, round: 1, round_pick: i + 1,
-      team_id: 1, team_name: "Brian", player_key: p.key, player_name: p.name,
+      team_id: 1, team_name: "Alex", player_key: p.key, player_name: p.name,
       player_pos: p.pos, player_team: p.team, picked_at: "" })) };
 }
 function setup(owned: Player[], candidates: Player[], slots: Record<string, number> = { WR: 1, TE: 1, "W/R/T": 1, BN: 3 }) {
@@ -108,8 +108,8 @@ describe("live lineup priority", () => {
     const searched = renderBoard(board, "ALL", { ...options, searchResults: [low, high] });
     expect(searched.indexOf("<b>low")).toBeLessThan(searched.indexOf("<b>high"));
     expect(searched).not.toContain("lineup-reason");
-    const picked = new Map([["low", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Brian" }],
-      ["high", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian" }]]);
+    const picked = new Map([["low", { overall_pick: 2, round: 1, round_pick: 2, team_name: "Alex" }],
+      ["high", { overall_pick: 1, round: 1, round_pick: 1, team_name: "Alex" }]]);
     const history = renderBoard(board, "ALL", { ...options, mode: "drafted", picked });
     expect(history.indexOf("<b>low")).toBeLessThan(history.indexOf("<b>high"));
     expect(history).not.toContain("lineup-reason");
@@ -118,7 +118,7 @@ describe("live lineup priority", () => {
 
 // Two-team snake, user in slot 0: own picks 1, 4, 5, 8.
 const teams = [
-  { id: 1, name: "Brian", draft_slot: 0, is_user: true },
+  { id: 1, name: "Alex", draft_slot: 0, is_user: true },
   { id: 2, name: "Other", draft_slot: 1, is_user: false },
 ];
 function withAdp(p: Player, adp: number | null, adp_stdev: number | null = 0.5): Player {
@@ -127,7 +127,7 @@ function withAdp(p: Player, adp: number | null, adp_stdev: number | null = 0.5):
 function draftAt(owned: Player[], current: number, rounds = 4): DraftState {
   const draft = state(owned);
   return { ...draft, teams, draft: { name: "Live", rounds, team_count: 2 },
-    next: { overall_pick: current, round: 1, round_pick: 1, team_id: 1, team_name: "Brian", is_user: true, direction: "forward" } };
+    next: { overall_pick: current, round: 1, round_pick: 1, team_id: 1, team_name: "Alex", is_user: true, direction: "forward" } };
 }
 function ranked(owned: Player[], candidates: Player[], slots: Record<string, number>, current = owned.length + 1, rounds = 4) {
   const board = { ...fixture, roster_slots: slots, players: [...owned, ...candidates] } as Board;

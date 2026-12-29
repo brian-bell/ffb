@@ -49,7 +49,16 @@ export function parseReplayDraft(value: unknown): DraftState {
     }
     keys.add(pick.player_key);
   }
-  return replayState(structuredClone(raw), picks.length);
+  // Imported files can include unrelated exports. Do not retain them in sessionStorage.
+  return replayState({
+    configured: true,
+    draft: { name: config.name, rounds: config.rounds, team_count: config.team_count },
+    teams: teams.map(({ id, name, draft_slot, is_user }) => ({ id, name, draft_slot, is_user })),
+    picks: picks.map(({ overall_pick, round, round_pick, team_id, team_name, player_key,
+      player_name, player_pos, player_team, picked_at }) => ({ overall_pick, round, round_pick,
+      team_id, team_name, player_key, player_name, player_pos, player_team, picked_at })),
+    revision: picks.length,
+  }, picks.length);
 }
 
 export interface ReplaySession { saved: DraftState; cursor: number }

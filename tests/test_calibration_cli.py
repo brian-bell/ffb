@@ -17,7 +17,7 @@ from .test_retro_cli import ACTUALS
 
 runner = PlainCliRunner()
 LEAGUE = "yahoo:1.l.sit"
-SLEEPER = "sleeper:1395854363380965376"
+SLEEPER = "sleeper:1000000000000000042"
 STAMP = "2026-10-03T11:00:00Z"
 
 
@@ -364,8 +364,8 @@ def _plant_sleeper_week(cache: SnapshotCache, *, week: int, native_id: str, actu
             "source": "sleeper",
             "synced_at": "2026-10-14T12:00:00Z",
             "league": {
-                "league_id": "1395854363380965376",
-                "league_key": "1395854363380965376",
+                "league_id": "1000000000000000042",
+                "league_key": "1000000000000000042",
                 "name": "Sleeper",
                 "season": 2024,
                 "week": week,

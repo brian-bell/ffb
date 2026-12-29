@@ -1,0 +1,315 @@
+{
+  "configured": true,
+  "complete": true,
+  "next": null,
+  "revision": 20,
+  "draft": {
+    "name": "Harbor League practice draft",
+    "rounds": 2,
+    "team_count": 10
+  },
+  "teams": [
+    {
+      "id": 1,
+      "name": "Harbor Hawks",
+      "draft_slot": 0,
+      "is_user": true
+    },
+    {
+      "id": 2,
+      "name": "Maple Meteors",
+      "draft_slot": 1,
+      "is_user": false
+    },
+    {
+      "id": 3,
+      "name": "Cedar Foxes",
+      "draft_slot": 2,
+      "is_user": false
+    },
+    {
+      "id": 4,
+      "name": "Summit Sparks",
+      "draft_slot": 3,
+      "is_user": false
+    },
+    {
+      "id": 5,
+      "name": "River Otters",
+      "draft_slot": 4,
+      "is_user": false
+    },
+    {
+      "id": 6,
+      "name": "Copper Comets",
+      "draft_slot": 5,
+      "is_user": false
+    },
+    {
+      "id": 7,
+      "name": "Prairie Owls",
+      "draft_slot": 6,
+      "is_user": false
+    },
+    {
+      "id": 8,
+      "name": "Canyon Coyotes",
+      "draft_slot": 7,
+      "is_user": false
+    },
+    {
+      "id": 9,
+      "name": "Bay Breakers",
+      "draft_slot": 8,
+      "is_user": false
+    },
+    {
+      "id": 10,
+      "name": "Pine Pilots",
+      "draft_slot": 9,
+      "is_user": false
+    }
+  ],
+  "picks": [
+    {
+      "overall_pick": 1,
+      "round": 1,
+      "round_pick": 1,
+      "team_id": 1,
+      "team_name": "Harbor Hawks",
+      "player_key": "k0",
+      "player_name": "Christian McCaffrey",
+      "player_pos": "RB",
+      "player_team": "SFO",
+      "picked_at": "2026-08-15T18:00:00Z"
+    },
+    {
+      "overall_pick": 2,
+      "round": 1,
+      "round_pick": 2,
+      "team_id": 2,
+      "team_name": "Maple Meteors",
+      "player_key": "k1",
+      "player_name": "Ja'Marr Chase",
+      "player_pos": "WR",
+      "player_team": "CIN",
+      "picked_at": "2026-08-15T18:01:00Z"
+    },
+    {
+      "overall_pick": 3,
+      "round": 1,
+      "round_pick": 3,
+      "team_id": 3,
+      "team_name": "Cedar Foxes",
+      "player_key": "k2",
+      "player_name": "CeeDee Lamb",
+      "player_pos": "WR",
+      "player_team": "DAL",
+      "picked_at": "2026-08-15T18:02:00Z"
+    },
+    {
+      "overall_pick": 4,
+      "round": 1,
+      "round_pick": 4,
+      "team_id": 4,
+      "team_name": "Summit Sparks",
+      "player_key": "k3",
+      "player_name": "Bijan Robinson",
+      "player_pos": "RB",
+      "player_team": "ATL",
+      "picked_at": "2026-08-15T18:03:00Z"
+    },
+    {
+      "overall_pick": 5,
+      "round": 1,
+      "round_pick": 5,
+      "team_id": 5,
+      "team_name": "River Otters",
+      "player_key": "k4",
+      "player_name": "Amon-Ra St. Brown",
+      "player_pos": "WR",
+      "player_team": "DET",
+      "picked_at": "2026-08-15T18:04:00Z"
+    },
+    {
+      "overall_pick": 6,
+      "round": 1,
+      "round_pick": 6,
+      "team_id": 6,
+      "team_name": "Copper Comets",
+      "player_key": "k5",
+      "player_name": "Saquon Barkley",
+      "player_pos": "RB",
+      "player_team": "PHI",
+      "picked_at": "2026-08-15T18:05:00Z"
+    },
+    {
+      "overall_pick": 7,
+      "round": 1,
+      "round_pick": 7,
+      "team_id": 7,
+      "team_name": "Prairie Owls",
+      "player_key": "k6",
+      "player_name": "Josh Allen",
+      "player_pos": "QB",
+      "player_team": "BUF",
+      "picked_at": "2026-08-15T18:06:00Z"
+    },
+    {
+      "overall_pick": 8,
+      "round": 1,
+      "round_pick": 8,
+      "team_id": 8,
+      "team_name": "Canyon Coyotes",
+      "player_key": "k7",
+      "player_name": "Garrett Wilson",
+      "player_pos": "WR",
+      "player_team": "NYJ",
+      "picked_at": "2026-08-15T18:07:00Z"
+    },
+    {
+      "overall_pick": 9,
+      "round": 1,
+      "round_pick": 9,
+      "team_id": 9,
+      "team_name": "Bay Breakers",
+      "player_key": "k8",
+      "player_name": "Jonathan Taylor",
+      "player_pos": "RB",
+      "player_team": "IND",
+      "picked_at": "2026-08-15T18:08:00Z"
+    },
+    {
+      "overall_pick": 10,
+      "round": 1,
+      "round_pick": 10,
+      "team_id": 10,
+      "team_name": "Pine Pilots",
+      "player_key": "k9",
+      "player_name": "Sam LaPorta",
+      "player_pos": "TE",
+      "player_team": "DET",
+      "picked_at": "2026-08-15T18:09:00Z"
+    },
+    {
+      "overall_pick": 11,
+      "round": 2,
+      "round_pick": 1,
+      "team_id": 10,
+      "team_name": "Pine Pilots",
+      "player_key": "k10",
+      "player_name": "Lamar Jackson",
+      "player_pos": "QB",
+      "player_team": "BAL",
+      "picked_at": "2026-08-15T18:10:00Z"
+    },
+    {
+      "overall_pick": 12,
+      "round": 2,
+      "round_pick": 2,
+      "team_id": 9,
+      "team_name": "Bay Breakers",
+      "player_key": "k11",
+      "player_name": "Travis Kelce",
+      "player_pos": "TE",
+      "player_team": "KCC",
+      "picked_at": "2026-08-15T18:11:00Z"
+    },
+    {
+      "overall_pick": 13,
+      "round": 2,
+      "round_pick": 3,
+      "team_id": 8,
+      "team_name": "Canyon Coyotes",
+      "player_key": "k12",
+      "player_name": "Jayden Daniels",
+      "player_pos": "QB",
+      "player_team": "WAS",
+      "picked_at": "2026-08-15T18:12:00Z"
+    },
+    {
+      "overall_pick": 14,
+      "round": 2,
+      "round_pick": 4,
+      "team_id": 7,
+      "team_name": "Prairie Owls",
+      "player_key": "k14",
+      "player_name": "New York Jets",
+      "player_pos": "DEF",
+      "player_team": "NYJ",
+      "picked_at": "2026-08-15T18:13:00Z"
+    },
+    {
+      "overall_pick": 15,
+      "round": 2,
+      "round_pick": 5,
+      "team_id": 6,
+      "team_name": "Copper Comets",
+      "player_key": "k13",
+      "player_name": "Justin Tucker",
+      "player_pos": "K",
+      "player_team": "BAL",
+      "picked_at": "2026-08-15T18:14:00Z"
+    },
+    {
+      "overall_pick": 16,
+      "round": 2,
+      "round_pick": 6,
+      "team_id": 5,
+      "team_name": "River Otters",
+      "player_key": "k15",
+      "player_name": "San Francisco Defense",
+      "player_pos": "DEF",
+      "player_team": "SFO",
+      "picked_at": "2026-08-15T18:15:00Z"
+    },
+    {
+      "overall_pick": 17,
+      "round": 2,
+      "round_pick": 7,
+      "team_id": 4,
+      "team_name": "Summit Sparks",
+      "player_key": "example-1",
+      "player_name": "Justin Jefferson",
+      "player_pos": "WR",
+      "player_team": "MIN",
+      "picked_at": "2026-08-15T18:16:00Z"
+    },
+    {
+      "overall_pick": 18,
+      "round": 2,
+      "round_pick": 8,
+      "team_id": 3,
+      "team_name": "Cedar Foxes",
+      "player_key": "example-2",
+      "player_name": "Joe Burrow",
+      "player_pos": "QB",
+      "player_team": "CIN",
+      "picked_at": "2026-08-15T18:17:00Z"
+    },
+    {
+      "overall_pick": 19,
+      "round": 2,
+      "round_pick": 9,
+      "team_id": 2,
+      "team_name": "Maple Meteors",
+      "player_key": "example-3",
+      "player_name": "Brock Bowers",
+      "player_pos": "TE",
+      "player_team": "LVR",
+      "picked_at": "2026-08-15T18:18:00Z"
+    },
+    {
+      "overall_pick": 20,
+      "round": 2,
+      "round_pick": 10,
+      "team_id": 1,
+      "team_name": "Harbor Hawks",
+      "player_key": "example-6",
+      "player_name": "Trey McBride",
+      "player_pos": "TE",
+      "player_team": "ARI",
+      "picked_at": "2026-08-15T18:19:00Z"
+    }
+  ]
+}

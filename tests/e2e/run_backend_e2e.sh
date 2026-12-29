@@ -2,6 +2,10 @@
 
 set -u
 
+unset FFB_YAHOO_LEAGUE_KEY FFB_YAHOO_LEAGUE_URL FFB_YAHOO_TEAM_NAME
+unset FFB_SLEEPER_LEAGUE_ID FFB_SLEEPER_USER_ID FFB_TRACKER_URL FFB_TRACKER_API_KEY
+unset FFB_WRANGLER_CONFIG FFB_ENV_FILE
+
 e2e_tmp=$(mktemp -d "${TMPDIR:-/tmp}/ffb-backend-e2e.XXXXXX") || exit 1
 if [ -z "$e2e_tmp" ] || [ ! -d "$e2e_tmp" ]; then
     echo "backend e2e: mktemp did not create a usable directory" >&2
@@ -103,9 +107,23 @@ print("board version: {}; player count: {}".format(board["version"], len(keys)))
 
 # In-season publish: the four report commands POST their envelopes to a local
 # capture server standing in for the Worker; the Worker e2e replays them.
+# The board and reports exercise different fixtures in one database. Give the
+# report fixture a provider-shaped key so the default selection is explicit.
+FFB_YAHOO_LEAGUE_KEY=470.l.999998
+export FFB_YAHOO_LEAGUE_KEY
+run_phase "prepare report fixtures" uv run python -c '
+import json, pathlib, sys
+root, key = pathlib.Path(sys.argv[1]), sys.argv[2]
+for name in ("yahoo_lineup_sitstart.json", "weekly_actuals_minimal.json"):
+    source = pathlib.Path("tests/fixtures") / name
+    payload = json.loads(source.read_text().replace("1.l.sit", key))
+    payload["league"]["league_id"] = key.split(".l.", 1)[1]
+    (root / name).write_text(json.dumps(payload))
+' "$e2e_tmp" "$FFB_YAHOO_LEAGUE_KEY" || exit $?
+
 run_phase "sit/start league fixture sync" \
     env FFB_DB_PATH="$db_path" FFB_SNAPSHOT_DIR="$snapshot_dir" \
-    uv run ffb league sync 2024 --fixture tests/fixtures/yahoo_lineup_sitstart.json || exit $?
+    uv run ffb league sync 2024 --fixture "$e2e_tmp/yahoo_lineup_sitstart.json" || exit $?
 
 run_phase "weekly projection and news sync" \
     env FFB_DB_PATH="$db_path" FFB_SNAPSHOT_DIR="$snapshot_dir" \
@@ -146,7 +164,7 @@ run_phase "digest publish" \
 run_phase "retro publish" \
     env FFB_DB_PATH="$db_path" FFB_SNAPSHOT_DIR="$snapshot_dir" \
         FFB_TRACKER_URL="$capture_url" FFB_TRACKER_API_KEY="$capture_key" \
-    uv run ffb retro 2024 --week 1 --fixture tests/fixtures/weekly_actuals_minimal.json --publish || exit $?
+    uv run ffb retro 2024 --week 1 --fixture "$e2e_tmp/weekly_actuals_minimal.json" --publish || exit $?
 
 run_phase "publish envelope validation" \
     uv run python -c '
@@ -159,7 +177,7 @@ for kind in ("lineup", "digest", "retro", "ros"):
     assert envelope["schema_version"] == 1, f"{kind}: schema_version must be 1"
     assert envelope["kind"] == kind, f"{kind}: kind mismatch"
     assert envelope["season"] == 2024 and envelope["week"] == 1, f"{kind}: expected 2024 week 1"
-    assert envelope["team_name"] == "Brian\x27s Team", f"{kind}: team_name"
+    assert envelope["team_name"] == "Alex\x27s Team", f"{kind}: team_name"
     assert envelope["generated_at"].endswith("Z"), f"{kind}: generated_at"
     assert "FFB_TRACKER_API_KEY" not in json.dumps(envelope) and "e2e-publish-key" not in json.dumps(envelope)
 lineup = json.load(open(f"{out}/lineup.json"))

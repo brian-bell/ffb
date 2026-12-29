@@ -98,13 +98,13 @@ move later only with corresponding viewport test changes.
 
 ```text
 +------------------------------------------------------------------------------+
-| DRAFTMOCK   Rd 4 P37 · Brian   ISOLATED MODE   Return to live draft          |
+| DRAFTMOCK   Rd 4 P37 · the user   ISOLATED MODE   Return to live draft          |
 | Mock picks only · live draft untouched                                       |
 +------------------------------------------------------------------------------+
 | Seed | Variance | Slot | Round | Overall | Status | Revision                  |
 +-----------------------------------------------+------------------------------+
 | Available | Drafted | Search                  | YOUR DECISION                |
-| ALL  QB  RB  WR  TE  K  DEF                   | Round 4… Brian on the clock  |
+| ALL  QB  RB  WR  TE  K  DEF                   | Round 4… the user on the clock  |
 | #  Player                    VORP  ADP  +/-    | Selected player              |
 |-----------------------------------------------| [Draft player] [Clear]       |
 |                                               |                              |
@@ -190,7 +190,7 @@ because it explains stale-tab recovery during development and rehearsal.
 - Search continues to show identity-aware available results and temporarily
   disables mode and position controls as it does today.
 - A player row is selectable only while the mock is active, the Worker is not
-  processing a write, and Brian is on the clock. Paused and completed mocks
+  processing a write, and the user is on the clock. Paused and completed mocks
   render informational, non-selectable rows.
 - Selecting a board row or suggestion updates only the affected row and the
   decision rail; it must not reset the board scroll position.
@@ -218,7 +218,7 @@ The right rail is the desktop form of the current pick dock.
   history view.
 - Pause/Resume, Undo decision, Restart from seed, and Discard mock retain their
   current labels, enablement, confirmations, and request semantics.
-- Keep the undo explanation visible: one undo removes Brian’s latest decision
+- Keep the undo explanation visible: one undo removes the latest user pick
   and all CPU picks caused by it.
 
 The rail does not calculate roster legality. Suggestions use the existing pure
@@ -245,7 +245,7 @@ be removable and must work with both modern `change` events and the test seam.
 | --- | --- | --- | --- |
 | Loading authenticated state | Stable shell or compact loading message; no fake rows | Mutations disabled, busy status announced | None until authoritative state arrives |
 | No configured mock | Setup replaces board and rail | Not rendered | Start mock |
-| Active, Brian on clock | Available rows selectable | Selection, suggestions, pick and lifecycle controls | Draft, clear, pause, undo if allowed, restart, discard |
+| Active, the user on clock | Available rows selectable | Selection, suggestions, pick and lifecycle controls | Draft, clear, pause, undo if allowed, restart, discard |
 | Write pending | Existing rows remain visible with `aria-busy=true` | All mutations disabled; submitted selection remains legible | Await one transition only |
 | Paused | Board remains browsable but rows are not selectable | Resume is primary; suggestions say “Resume to see suggestions” | Resume, undo if allowed, restart, discard |
 | Complete | Board remains available for Available/Drafted review but is not selectable; board view lands on Drafted (the ordered pick log) on entry | Review surface replaces selection, pick tools, suggestions, and latest transition; Pause disabled | Replay this mock, start another mock, return to live draft, undo if allowed |

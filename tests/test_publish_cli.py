@@ -95,7 +95,7 @@ def test_lineup_publish_posts_rendered_report_with_context(tmp_path, monkeypatch
     assert envelope["kind"] == "lineup"
     assert envelope["season"] == 2024
     assert envelope["week"] == 1
-    assert envelope["team_name"] == "Brian's Team"
+    assert envelope["team_name"] == "Alex's Team"
     assert envelope["generated_at"].endswith("Z")
     assert envelope["context"]["league_synced_at"] == "2026-09-12T00:00:00Z"
     assert envelope["context"]["projection_sources"] == ["sleeper"]
@@ -175,7 +175,7 @@ def test_retro_publish_posts_scored_week_and_actuals_synced_at(tmp_path, monkeyp
     assert posted[0]["url"].endswith("/api/inseason/retro?league=yahoo%3A1.l.sit")
     assert envelope["kind"] == "retro"
     assert envelope["week"] == 1
-    assert envelope["team_name"] == "Brian's Team"
+    assert envelope["team_name"] == "Alex's Team"
     assert envelope["context"] == {"actuals_synced_at": "2026-09-16T16:00:00Z"}
     assert envelope["report"]["recommended_total"] == 46.5
     assert envelope["report"]["missing_actuals"] == []
@@ -197,7 +197,7 @@ def test_digest_publish_posts_after_the_llm_step(tmp_path, monkeypatch):
     assert posted[0]["url"].endswith("/api/inseason/digest?league=yahoo%3A1.l.sit")
     assert envelope["kind"] == "digest"
     assert envelope["week"] == 1
-    assert envelope["team_name"] == "Brian's Team"
+    assert envelope["team_name"] == "Alex's Team"
     assert envelope["context"] == {"sources": ["injuries", "news"]}
     assert envelope["report"]["llm"]["error"].startswith("LLM skipped")
     assert envelope["report"]["narrative"] is None
@@ -218,7 +218,7 @@ def test_ros_publish_posts_the_full_report_not_the_limit_slice(tmp_path, monkeyp
     assert posted[0]["url"].endswith("/api/inseason/ros?league=yahoo%3A1.l.sit")
     assert envelope["kind"] == "ros"
     assert envelope["week"] == 1
-    assert envelope["team_name"] == "Brian's Team"
+    assert envelope["team_name"] == "Alex's Team"
     assert envelope["context"] == {
         "projection_sources": ["sleeper"],
         "playoff_weeks_requested": [15, 16, 17],
@@ -303,3 +303,28 @@ def test_league_sync_from_tracker_is_exclusive_and_needs_config(tmp_path, monkey
     unset = runner.invoke(app, ["league", "sync", "2024", "--from-tracker"], env=env)
     assert unset.exit_code == 2
     assert "FFB_TRACKER_URL" in unset.output
+
+
+def test_tracker_sync_checks_the_configured_yahoo_partition(tmp_path, monkeypatch):
+    """a private Yahoo selection cannot ingest a different league."""
+    key = "470.l.999998"
+    env = _tracker({"FFB_DB_PATH": str(tmp_path / "ffb.duckdb"), "FFB_YAHOO_LEAGUE_KEY": key})
+    fixture = FIXTURE.read_text()
+    bundle = json.loads(fixture)
+    calls = _mock_bundle_get(monkeypatch, bundle)
+    rejected = runner.invoke(app, ["league", "sync", "2024", "--from-tracker"], env=env)
+    assert rejected.exit_code == 1
+    assert "does not match the selected league" in rejected.output
+    assert key not in rejected.output
+    assert not (tmp_path / "ffb.duckdb").exists()
+    assert httpx.URL(calls[0]["url"]).params["league"] == f"yahoo:{key}"
+    updated = json.loads(fixture.replace(bundle["league"]["league_key"], key))
+    updated["league"]["league_id"] = key.split(".l.", 1)[1]
+    _mock_bundle_get(monkeypatch, updated)
+    synced = runner.invoke(app, ["league", "sync", "2024", "--from-tracker"], env=env)
+    assert synced.exit_code == 0, synced.output
+    store = Store(env["FFB_DB_PATH"])
+    try:
+        assert store.league_keys(2024) == [f"yahoo:{key}"]
+    finally:
+        store.close()

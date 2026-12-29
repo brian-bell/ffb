@@ -3,7 +3,7 @@
 // pulls it, resolves identities, and ranks (ffb waivers). Identity only — no
 // points. The Worker keeps the latest pool per season and league.
 
-import { DEFAULT_LEAGUE_KEY, leagueSlug, namespacedLeagueKey } from "./league-keys";
+import { leagueSlug, namespacedLeagueKey } from "./league-keys";
 
 export const FREE_AGENTS_KEY_PREFIX = "freeagents:v1:";
 export const FREE_AGENTS_SCHEMA_VERSION = 1;
@@ -39,7 +39,7 @@ export type ParseFreeAgentsResult =
   | { ok: false; message: string };
 
 /** League-scoped key. `league` is percent-encoded so its colon stays one segment. */
-export function freeAgentsKey(season: number, leagueKey: string = DEFAULT_LEAGUE_KEY): string {
+export function freeAgentsKey(season: number, leagueKey: string): string {
   return `${FREE_AGENTS_KEY_PREFIX}${season}:${leagueSlug(leagueKey)}`;
 }
 

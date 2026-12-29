@@ -61,7 +61,7 @@ history remains legible after a board republish. The write API retains a
 validated `manual_player` path for a Yahoo pick missing from the board; the
 current UI intentionally uses board-row selection.
 
-The live Available board evaluates Brian’s roster against the published board’s
+The live Available board evaluates the user’s roster against the published board’s
 actual dedicated starting slots plus `W/T` and `W/R/T` flex slots. An exact
 weighted slot assignment measures each candidate’s increase to the best total
 projected starting lineup. A player occupies at most one slot; bench contributes
@@ -165,13 +165,12 @@ that a `yahoo` bundle outside the default league is refused (400) unless
 `?league=` names it, so a stale game key cannot land where a plain GET never
 reads.
 `GET /api/actuals?season=&week=&league=` reads that slot. Omitting `league`
-means the default league, Yahoo MCFFL (`yahoo:470.l.928421`).
+selects the configured Yahoo league.
 
-Writes never touch the old unpartitioned key. Reads of any `yahoo:` league
-fall back to `actuals:v1:{season}:{week}` when the v2 key is empty, so blobs
-posted before the rekey (only fixture/yahoo sources were accepted then) still
-grade Yahoo retro, whatever that season's game key. A Sleeper league does not
-fall back, and must never be served Yahoo's blob. Live scores never belong in git.
+Writes never touch the old unpartitioned key. When v2 is missing, the default
+Yahoo league may read `actuals:v1:{season}:{week}`. An explicit historical Yahoo
+key may also read it if the legacy bundle itself names that league. Sleeper
+never reads a Yahoo blob. Live scores never belong in Git.
 
 The tracker does not import Python; `ffb retro` consumes a local snapshot,
 `--fixture`, or `--from-matchups` (Sleeper only: the cached `/matchups`
@@ -183,7 +182,7 @@ snapshot, no network). When none of those exist, the CLI pulls
 | Method and route | Purpose |
 | --- | --- |
 | `POST /api/actuals` | Validate and store one week's scoreboard + player actuals for the bundle's league |
-| `GET /api/actuals?season=&week=&league=` | Read that league's stored actuals. Absent `league` is Yahoo MCFFL |
+| `GET /api/actuals?season=&week=&league=` | Read that league's stored actuals. Absent `league` is the configured Yahoo league |
 
 ## Free-agent pool ingest
 
@@ -207,7 +206,7 @@ column, and ranks only those players. The Worker never ranks anything.
 | Method and route | Purpose |
 | --- | --- |
 | `POST /api/free-agents` | Validate and store the current free-agent pool for the bundle's league |
-| `GET /api/free-agents?season=&league=` | Read that league's stored pool. Absent `league` is Yahoo MCFFL |
+| `GET /api/free-agents?season=&league=` | Read that league's stored pool. Absent `league` is the configured Yahoo league |
 
 ## In-season command center
 
@@ -351,47 +350,28 @@ given board and draft. Run it locally against an exported board:
 
 ```sh
 cd tracker
-npm run backtest -- --board ../exports/board.json --draft ../drafts/mcffl-2026.json
+npm run backtest -- --board ../exports/board.json --draft ../drafts/example-2026.json
 npm run backtest -- --delta 0.1,0.25   # sweep DEPTH_WEIGHT as live@N rankers
 npm run backtest -- --all-teams           # replay from every team's seat
 npm run backtest -- --json    # machine-readable report
 ```
 
-The saved league draft has no frozen projections, so results depend on the
-board you pass; the September 6, 2026 export is the one the draft was made
-with. The saved pick order is Brian's own record and may contain errors.
-`--all-teams` reruns the same comparison with each team in turn as the user
-(`asUserTeam`), keeping every other team's recorded picks, and prints followed
-totals by draft slot. Results for the September 6 board are in
-[starter-priority.md](starter-priority.md#validation). A replacement ranker
-should not lower `live`'s followed total for Brian's seat or across every
-seat by more than noise.
+For a real comparison, pass the ignored private draft with `--draft PATH` and
+its matching board with `--board PATH`. `--all-teams` replays each seat without
+changing the saved pick order. The public example is a smoke test, not a
+recommendation baseline for a real league.
 
 ## Saved draft replay
 
-Board settings offers **Replay MCFFL 2026 Draft**, using the completed 150-pick
-archive bundled into the client at build time. Resetting the live draft only
-deletes its live picks and teams; the bundled archive remains replayable. Replay
-uses the normal live-board client, current `GET /api/board` data, and current
-recommendation code. Only a prefix of the saved pick list is presented as draft
-state. No replay action writes live or mock D1
-state, and the shared write function refuses all writes while replay is active.
+**Board settings → Replay example draft** opens the fictional ten-team draft.
+**Open saved draft…** accepts a local draft-state JSON file; it does not upload
+it or add it to the app bundle. Both use the current board. Replay controls
+step, seek, jump to the next own pick, and refresh that board. Missing players
+keep their recorded identities and use the existing projection fallback.
 
-The replay controls step backward/forward, jump to just before the next own
-pick, seek to any saved pick, and refresh the current board. The original teams
-and picks remain fixed; a missing player retains its saved identity and position
-for the existing incomplete-projection fallback. The board is not frozen into
-the archive. Refresh and reload use the current published board.
-
-Replay state is held in sessionStorage for this tab and survives reload when
-storage is available. It falls back to memory if storage fails. Exiting replay
-reloads the live draft without changing it. Saved replay sessions must contain
-a valid ordered snake draft with unique players, contiguous picks, and one user team.
-The saved JSON contains teams and picks, not credentials or a board snapshot.
-The completed MCFFL 2026 draft is preserved in
-[`drafts/mcffl-2026.json`](../drafts/mcffl-2026.json) for repeatable replay.
-No file import or download is needed to replay it.
-
+Replay never writes to live or mock D1. It survives reload in this tab through
+sessionStorage where available, and exiting clears the replay from that tab.
+See [saved draft inputs](../drafts/README.md) for the format and recovery.
 
 ## League-keyed KV
 
@@ -400,10 +380,10 @@ Every KV key carries the league it belongs to, so two leagues coexist:
 - `league:bundle:{league}:current`
 - `inseason:v2:{season}:{league}:{kind}:{week}`
 
-`{league}` is the percent-encoded namespaced key (`yahoo%3A470.l.928421`), which
+`{league}` is the percent-encoded namespaced key (`yahoo%3A470.l.999999`), which
 matters because league keys contain a colon and KV keys are colon-delimited —
-`inseason:v2:2026:yahoo:470.l.928421:lineup:3` would otherwise have two
-readings. `src/league-keys.ts` owns the encoding and the default.
+`inseason:v2:2026:yahoo:470.l.999999:lineup:3` would otherwise have two
+readings. `src/league-keys.ts` owns the encoding; the Worker’s `FFB_YAHOO_LEAGUE_KEY` binding supplies the default.
 
 Routes take an optional `?league=`. Absent means the default league, which is
 what the pre-rekey keys held, so existing callers keep reading their own data; a
@@ -438,5 +418,6 @@ prefixes so the dashboard's week picker still shows pre-rekey weeks. Drop the
 fallback once nothing is left under the v1 keys.
 
 `actuals:v2:{season}:{league}:{week}` is the league-scoped actuals key. Reads of
-a Yahoo league still accept `actuals:v1:{season}:{week}` when the v2 key
-is empty. Drop that fallback once nothing is left under the v1 prefix.
+the configured Yahoo league still accept `actuals:v1:{season}:{week}` when the v2 key
+is empty. An explicit historical Yahoo key can also read a legacy bundle when
+the bundle itself belongs to that league. Drop that fallback once nothing is left under the v1 prefix.

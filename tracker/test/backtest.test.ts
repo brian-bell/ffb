@@ -11,7 +11,7 @@ function player(key: string, pos: string, points: number, rank: number, adp = ra
 
 const teams = [
   { id: 1, name: "Other", draft_slot: 0, is_user: false },
-  { id: 2, name: "Brian", draft_slot: 1, is_user: true },
+  { id: 2, name: "Alex", draft_slot: 1, is_user: true },
 ];
 // Slots: one RB and one WR starter, one bench. Board rank deliberately puts a
 // second RB ahead of the WR so board order and lineup gain disagree.
@@ -37,7 +37,7 @@ describe("draft recommendation backtest", () => {
   it("scores the recorded roster and holds opponents' picks fixed while following a ranker", () => {
     const before = JSON.stringify(saved);
     const report = backtestDraft(saved, board, [boardRankRanker, liveLineupRanker()]);
-    expect(report.user).toBe("Brian");
+    expect(report.user).toBe("Alex");
     // Actual roster rb2, rb3, wr3: starters rb2 + wr3.
     expect(report.actualTotal).toBe(350);
     expect(report.actualRoster.map(p => p.key)).toEqual(["rb2", "rb3", "wr3"]);

@@ -1118,6 +1118,7 @@ body {
 .replay-dock p:empty { display: none; }
 .replay-dock input[type=range] { width: 100%; accent-color: var(--dr-accent); }
 [data-replay-settings] { margin-top: 12px; }
+[data-import-replay] { margin-top: 8px; }
 
 [data-replay-start-error], [data-replay-error] { color: var(--reach); }
 

@@ -11,7 +11,7 @@ import {
   leagueKeyFromBundleKey,
   type LeagueBundleEnv,
 } from "./league-bundle";
-import { DEFAULT_LEAGUE_KEY } from "./league-keys";
+import { configuredDefaultLeague } from "./league-keys";
 import { sortLeagues, type LeagueDirectory, type LeagueOption } from "./league-directory";
 
 export type LeaguesApiEnv = LeagueBundleEnv;
@@ -86,6 +86,9 @@ export async function handleLeaguesApi(request: Request, env: LeaguesApiEnv): Pr
     });
   }
 
+  const defaultLeague = configuredDefaultLeague(env);
+  if (defaultLeague === null) return json({ error: "league_not_configured" }, 503);
+
   // Keyed by league so the default league's v1 and v2 keys collapse to one
   // entry. KV lists the v1 key first (it sorts before every percent-encoded
   // slug), so it is held back and used only when that league has no v2 key —
@@ -100,12 +103,12 @@ export async function handleLeaguesApi(request: Request, env: LeaguesApiEnv): Pr
         v1Key = name;
         continue;
       }
-      const leagueKey = leagueKeyFromBundleKey(name);
+      const leagueKey = leagueKeyFromBundleKey(name, defaultLeague);
       if (leagueKey !== null && !byLeague.has(leagueKey)) byLeague.set(leagueKey, name);
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  if (v1Key !== null && !byLeague.has(DEFAULT_LEAGUE_KEY)) byLeague.set(DEFAULT_LEAGUE_KEY, v1Key);
+  if (v1Key !== null && !byLeague.has(defaultLeague)) byLeague.set(defaultLeague, v1Key);
 
   const leagues: LeagueOption[] = [];
   for (const [leagueKey, kvKey] of byLeague) {
@@ -116,8 +119,8 @@ export async function handleLeaguesApi(request: Request, env: LeaguesApiEnv): Pr
   }
 
   const directory: LeagueDirectory = {
-    default_league: DEFAULT_LEAGUE_KEY,
-    leagues: sortLeagues(leagues, DEFAULT_LEAGUE_KEY),
+    default_league: defaultLeague,
+    leagues: sortLeagues(leagues, defaultLeague),
   };
   return json(directory);
 }

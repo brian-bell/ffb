@@ -1,5 +1,5 @@
 import { getBoardText } from "./board";
-import { leagueFromParam } from "./league-keys";
+import { configuredDefaultLeague, leagueFromParam } from "./league-keys";
 import {
   bundleLeagueKey,
   getLeagueBundleText,
@@ -42,7 +42,7 @@ export async function handleLeagueApi(
 ): Promise<Response> {
   // ?league= selects which league's bundle to serve; absent means the default,
   // which is what the pre-rekey key held.
-  const leagueKey = leagueFromParam(url?.searchParams.get("league") ?? null);
+  const leagueKey = leagueFromParam(url?.searchParams.get("league") ?? null, configuredDefaultLeague(env));
   if (leagueKey === null) {
     return json(
       { error: "invalid_request", message: "league must be a nonempty league key" },

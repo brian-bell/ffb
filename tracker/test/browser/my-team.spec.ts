@@ -7,15 +7,15 @@ test("My team shows only the user's pick snapshots newest first with position fi
     configured: true, revision: 3, complete: false,
     draft: { name: "Live draft", rounds: 8, team_count: 2 },
     teams: [
-      { id: 1, name: "Brian", draft_slot: 0, is_user: true },
+      { id: 1, name: "Alex", draft_slot: 0, is_user: true },
       { id: 2, name: "Other", draft_slot: 1, is_user: false },
     ],
     picks: [
-      { overall_pick: 1, team_id: 1, team_name: "Brian", player_key: "k0", player_name: "Christian McCaffrey", player_pos: "RB", player_team: "SFO" },
+      { overall_pick: 1, team_id: 1, team_name: "Alex", player_key: "k0", player_name: "Christian McCaffrey", player_pos: "RB", player_team: "SFO" },
       { overall_pick: 2, team_id: 2, team_name: "Other", player_key: "k1", player_name: "Ja'Marr Chase", player_pos: "WR", player_team: "CIN" },
-      { overall_pick: 3, team_id: 1, team_name: "Brian", player_key: "manual:te", player_name: "My off-board TE", player_pos: "TE", player_team: null },
+      { overall_pick: 3, team_id: 1, team_name: "Alex", player_key: "manual:te", player_name: "My off-board TE", player_pos: "TE", player_team: null },
     ].map(pick => ({ ...pick, round: 1, round_pick: pick.overall_pick, picked_at: "" })),
-    next: { overall_pick: 4, round: 2, round_pick: 2, team_id: 1, team_name: "Brian", is_user: true, direction: "reverse" },
+    next: { overall_pick: 4, round: 2, round_pick: 2, team_id: 1, team_name: "Alex", is_user: true, direction: "reverse" },
   } }));
   await page.goto("/");
   await page.getByRole("button", { name: "My team", exact: true }).click();

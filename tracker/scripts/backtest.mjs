@@ -1,5 +1,5 @@
 // Offline draft-recommendation backtest runner.
-//   npm run backtest -- [--board ../exports/board.json] [--draft ../drafts/mcffl-2026.json] [--delta 0.15[,0.25]] [--all-teams] [--json]
+//   npm run backtest -- [--board ../exports/board.json] [--draft ../drafts/example-2026.json] [--delta 0.15[,0.25]] [--all-teams] [--json]
 // Bundled by esbuild so it can import the tracker's TypeScript sources.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -12,7 +12,7 @@ const option = (name, fallback) => {
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
 const boardPath = resolve(option("board", "../exports/board.json"));
-const draftPath = resolve(option("draft", "../drafts/mcffl-2026.json"));
+const draftPath = resolve(option("draft", "../drafts/example-2026.json"));
 const board = JSON.parse(readFileSync(boardPath, "utf8"));
 const saved = parseReplayDraft(JSON.parse(readFileSync(draftPath, "utf8")));
 // --delta sweeps the depth weight; each value runs as its own live ranker.

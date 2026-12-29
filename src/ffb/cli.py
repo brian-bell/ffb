@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -97,7 +99,7 @@ from ffb.sources.tracker import (
     publish_inseason,
     publish_league_bundle,
 )
-from ffb.store import SchemaMismatchError, Store
+from ffb.store import LeagueSelectionUnavailable, SchemaMismatchError, Store
 
 app = typer.Typer(help="Fantasy football pipeline (walking skeleton).", no_args_is_help=True)
 league_app = typer.Typer(help="Sync and inspect stored league state.", no_args_is_help=True)
@@ -165,12 +167,11 @@ def league_sync(  # noqa: B008
         "--from-tracker",
         help="Pull the Worker's last accepted LeagueBundle (GET /api/league/bundle).",
     ),
-    league: str = typer.Option(
-        "sleeper",
+    league: str | None = typer.Option(
+        None,
         "--league",
-        help="Which live provider to sync: sleeper (default, the only live provider). "
-        "Yahoo state comes from --fixture or --from-tracker, whose bundle names "
-        "its own source.",
+        help="Provider to sync: live Sleeper by default, or Yahoo with --from-tracker. "
+        "An explicit Sleeper tracker import uses the configured Sleeper key.",
     ),
     offline: bool = typer.Option(
         False, "--offline", help="Sleeper only: replay snapshots; never hit the network."
@@ -190,7 +191,7 @@ def league_sync(  # noqa: B008
     """Validate and atomically import live, tracker, or fixture-backed league state."""
     if from_tracker and fixture is not None:
         raise typer.BadParameter("--from-tracker cannot be combined with --fixture")
-    provider = league.strip().lower()
+    provider = (league or ("yahoo" if from_tracker else "sleeper")).strip().lower()
     if provider not in {"yahoo", "sleeper"}:
         raise typer.BadParameter("--league must be yahoo or sleeper")
     if offline and provider != "sleeper":
@@ -227,7 +228,7 @@ def league_sync(  # noqa: B008
         source: object = FixtureLeagueSource(fixture)
     elif from_tracker:
         try:
-            source = _TrackerLeagueSource(TrackerConfig.from_env())
+            source = _TrackerLeagueSource(TrackerConfig.from_env(), provider)
         except TrackerConfigError as exc:
             console.print(f"[red]Tracker league sync unavailable:[/red] {exc}")
             raise typer.Exit(code=2) from exc
@@ -261,7 +262,7 @@ def league_sync(  # noqa: B008
             # Never echo the exception body: the request carried the bearer key.
             console.print(f"[red]Tracker fetch failed:[/red] {type(exc).__name__}")
         else:
-            console.print(f"[red]Sleeper fetch failed:[/red] {exc}")
+            console.print(f"[red]Sleeper fetch failed:[/red] {type(exc).__name__}")
         raise typer.Exit(code=1) from exc
     store = _open_store()
     try:
@@ -326,14 +327,8 @@ def league_show(
 ) -> None:
     """Display persisted league source state without network access."""
     store = _open_store()
-    context = store.league_context(season)
-    if context is None:
-        store.close()
-        console.print(
-            f"[yellow]No league state for {season}. Run: ffb league sync "
-            f"{season} --fixture PATH[/yellow]"
-        )
-        raise typer.Exit(code=1)
+    key = _select_league(store, season, None, accepts_league=False)
+    context = store.league_context(season, key)
     heading = "Live Yahoo settings" if context["source"] == "yahoo" else "Mock fixture settings"
     console.print(
         f"[yellow]{heading}[/yellow] — {context['name']} "
@@ -355,8 +350,8 @@ def league_show(
         "Roster slots: "
         + ", ".join(f"{r['position']} × {r['count']}" for r in context["roster_slots"])
     )
-    teams = store.league_teams(season)
-    roster_rows = store.league_roster_rows(season)
+    teams = store.league_teams(season, key)
+    roster_rows = store.league_roster_rows(season, league_key=key)
     for team in teams:
         count = sum(r["team_key"] == team["team_key"] for r in roster_rows)
         managers = ", ".join(team["managers"]) or "no manager listed"
@@ -496,7 +491,11 @@ def season_status(
     for source_status in status["sources"]:
         if source_status["error"]:
             console.print(f"[red]{source_status['name']}:[/red] {source_status['error']}")
-    console.print(f"League: {status['league']['state']}")
+    state = status["league"]["state"]
+    if state == "ambiguous":
+        console.print("League: several stored. Set FFB_YAHOO_LEAGUE_KEY to select a default.")
+    else:
+        console.print(f"League: {state}")
 
 
 @season_app.command("unmatched")
@@ -538,11 +537,11 @@ def season_unmatched(
 
 
 #: --league accepts a provider name ("yahoo", "sleeper") or a full namespaced
-#: league key ("sleeper:1395854363380965376"), so one selector serves every
+#: league key ("sleeper:1000000000000000042"), so one selector serves every
 #: in-season command and no command grows a provider-specific body.
 LEAGUE_OPTION_HELP = (
     "Which stored league to read: a provider name (yahoo, sleeper) or a full "
-    "league key. Defaults to the season's only league, else Yahoo."
+    "league key. Defaults to the season's only league, else the one in FFB_YAHOO_LEAGUE_KEY."
 )
 
 
@@ -554,14 +553,17 @@ def _no_league_state(season: int) -> None:
 
 
 def _select_league(
-    store: Store, season: int, league: str | None, *, required: bool = True
+    store: Store,
+    season: int,
+    league: str | None,
+    *,
+    required: bool = True,
+    accepts_league: bool = True,
 ) -> str | None:
-    """Resolve --league to one stored league key, or exit with a listing.
+    """Resolve a stored key without guessing which league owns flat snapshots.
 
-    ``required=False`` returns ``None`` when the season has no stored league, for
-    commands (ros, digest) that still render without it. An explicit --league
-    that names nothing always errors, whatever ``required`` says: the caller
-    asked for a specific league and silently ignoring that would mislead.
+    With required=False, a report that needs no roster can run before any league
+    is synced. An explicit --league must still match rather than falling back.
     """
     keys = store.league_keys(season)
     if not keys:
@@ -571,31 +573,62 @@ def _select_league(
         _no_league_state(season)
         raise typer.Exit(code=1)
     if league is None:
-        selected = store.resolve_league_key(season)
-        if selected is None:
-            if not required:
-                return None
+        try:
+            selected = store.resolve_league_key(season)
+        except LeagueSelectionUnavailable as exc:
             store.close()
-            _no_league_state(season)
-            raise typer.Exit(code=1)
-        return selected
-    want = league.strip().lower()
-    if want in keys:
-        return want
-    matches = [key for key in keys if key.split(":", 1)[0] == want]
-    if len(matches) == 1:
-        return matches[0]
-    store.close()
-    if not matches:
-        console.print(
-            f"[red]No {want!r} league stored for {season}.[/red] Stored: {', '.join(keys)}."
-        )
+            message = str(exc)
+            if accepts_league:
+                message = message.replace("Stored:", "Or pass a full key with --league. Stored:", 1)
+            console.print(f"[red]{message}[/red]")
+            raise typer.Exit(code=1) from exc
     else:
+        want = league.strip().lower()
+        configured = {
+            "yahoo": (config.configured_yahoo_key(), "FFB_YAHOO_LEAGUE_KEY"),
+            "sleeper": (config.configured_sleeper_key(), "FFB_SLEEPER_LEAGUE_ID"),
+        }
+        configured_key, setting = configured.get(want, (None, None))
+        if want in keys:
+            selected = want
+        elif configured_key is not None and configured_key not in keys:
+            store.close()
+            console.print(
+                f"[red]The league in {setting} is not stored for {season}.[/red] "
+                f"Pass a full key with --league. Stored: {', '.join(keys)}."
+            )
+            raise typer.Exit(code=1)
+        elif configured_key is not None:
+            selected = configured_key
+        else:
+            matches = [key for key in keys if key.split(":", 1)[0] == want]
+            if len(matches) != 1:
+                store.close()
+                if not matches:
+                    console.print(
+                        f"[red]No {want!r} league stored for {season}.[/red] "
+                        f"Stored: {', '.join(keys)}."
+                    )
+                else:
+                    console.print(
+                        f"[red]Several {want!r} leagues stored for {season}; name one.[/red] "
+                        f"Stored: {', '.join(matches)}."
+                    )
+                raise typer.Exit(code=1)
+            selected = matches[0]
+    if (
+        selected
+        and selected != config.YAHOO_LEAGUE_KEY
+        and re.fullmatch(r"yahoo:[0-9]+\.l\.[0-9]+", selected)
+        and config.configured_yahoo_key() is None
+    ):
+        store.close()
         console.print(
-            f"[red]Several {want!r} leagues stored for {season}; name one.[/red] "
-            f"Stored: {', '.join(matches)}."
+            f"[red]Set FFB_YAHOO_LEAGUE_KEY to {selected}, the Yahoo league stored "
+            f"for {season}, then run this again.[/red]"
         )
-    raise typer.Exit(code=1)
+        raise typer.Exit(code=1)
+    return selected
 
 
 @app.command()
@@ -667,7 +700,7 @@ def lineup(
         sources=active_sources,
         cfg=league_ctx.scoring,
     )
-    status = _service(store).status(season)
+    status = _service(store).status(season, league_key)
     current_week = context["current_week"]
     apply_injuries = chosen_week == current_week
     injuries = store.injury_rows(season) if apply_injuries else []
@@ -921,11 +954,8 @@ def _load_prior_inputs(
     scoring = _prior_scoring_by_league()
     facts, notes = load_prior_facts(cache, seasons=years, scoring_by_league=scoring)
     kickoffs = {year: _schedule_kickoffs(cache, year) for year in years}
-    if config.SLEEPER_LEAGUE_KEY not in scoring:
-        notes.append(
-            f"{config.SLEEPER_LEAGUE_KEY} has no stored scoring rules; "
-            "Sleeper priors were not built"
-        )
+    if not any(key.startswith("sleeper:") for key in scoring):
+        notes.append("Sleeper has no stored scoring rules; Sleeper priors were not built")
     return facts, kickoffs, notes
 
 
@@ -942,23 +972,25 @@ def _prior_scoring_by_league(store: Store | None = None) -> dict[str, config.Sco
     try:
         scoring: dict[str, config.ScoringConfig] = {}
         for year in (config.DEFAULT_SEASON, 2025, 2024):
-            if store.league_context(year, config.YAHOO_LEAGUE_KEY) is None:
+            if store.league_context(year, config.yahoo_legacy_key()) is None:
                 continue
-            context = load_league_context(store, year, config.YAHOO_LEAGUE_KEY)
-            if context.league_key == config.YAHOO_LEAGUE_KEY:
-                scoring[config.YAHOO_LEAGUE_KEY] = context.scoring
+            context = load_league_context(store, year, config.yahoo_legacy_key())
+            if context.league_key == config.yahoo_legacy_key():
+                scoring[config.yahoo_legacy_key()] = context.scoring
                 break
-        if config.YAHOO_LEAGUE_KEY not in scoring:
-            scoring[config.YAHOO_LEAGUE_KEY] = config.LEAGUE_SCORING
+        if config.yahoo_legacy_key() not in scoring:
+            scoring[config.yahoo_legacy_key()] = config.LEAGUE_SCORING
+        sleeper_key = config.configured_sleeper_key()
         for year in (config.DEFAULT_SEASON, 2025, 2024):
-            if store.league_context(year, config.SLEEPER_LEAGUE_KEY) is None:
+            keys = [key for key in store.league_keys(year) if key.startswith("sleeper:")]
+            selected = sleeper_key or (keys[0] if len(keys) == 1 else None)
+            if selected is None or selected not in keys:
                 continue
             try:
-                context = load_league_context(store, year, config.SLEEPER_LEAGUE_KEY)
+                context = load_league_context(store, year, selected)
             except LeagueSettingsUnavailable:
                 break
-            if context.league_key == config.SLEEPER_LEAGUE_KEY:
-                scoring[config.SLEEPER_LEAGUE_KEY] = context.scoring
+            scoring[selected] = context.scoring
             break
         return scoring
     finally:
@@ -973,7 +1005,7 @@ def _existing_prior_scoring() -> dict[str, config.ScoringConfig]:
     read-only: a missing file stays missing and a stale one is left as is.
     Both fall back to the configured Yahoo weights.
     """
-    fallback = {config.YAHOO_LEAGUE_KEY: config.LEAGUE_SCORING}
+    fallback = {config.yahoo_legacy_key(): config.LEAGUE_SCORING}
     path = paths.db_path()
     if not path.exists():
         console.print(
@@ -997,11 +1029,14 @@ def _existing_prior_scoring() -> dict[str, config.ScoringConfig]:
 
 def _prior_grade_league(league: str | None) -> str:
     """Free-agent grading defaults to the configured Sleeper league."""
-    token = config.SLEEPER_LEAGUE_KEY if league is None else league.strip().lower()
-    if token in {"sleeper", config.SLEEPER_LEAGUE_KEY}:
-        return config.SLEEPER_LEAGUE_KEY
-    if token in {"yahoo", config.YAHOO_LEAGUE_KEY}:
-        return config.YAHOO_LEAGUE_KEY
+    token = "sleeper" if league is None else league.strip().lower()
+    if token == "sleeper":
+        key = config.configured_sleeper_key()
+        if key is None:
+            raise typer.BadParameter("set FFB_SLEEPER_LEAGUE_ID or pass a full Sleeper league key")
+        return key
+    if token == "yahoo":
+        return config.yahoo_legacy_key()
     if ":" in token:
         return token
     raise typer.BadParameter("league must be yahoo, sleeper, or a full league key")
@@ -1643,7 +1678,7 @@ def _lineup_league_key(key: str) -> str | None:
     if not rest:
         return None
     if rest[0].split("_week", 1)[0].isdigit():
-        return config.YAHOO_LEAGUE_KEY
+        return config.yahoo_legacy_key()
     return rest[0].replace("_", ":", 1)
 
 
@@ -1709,18 +1744,40 @@ def _tracker_client() -> httpx.Client:
 class _TrackerLeagueSource:
     """LeagueSource that pulls the Worker's last accepted bundle (``--from-tracker``)."""
 
-    def __init__(self, cfg: TrackerConfig):
+    def __init__(self, cfg: TrackerConfig, provider: str):
         self.cfg = cfg
+        self.provider = provider
 
     def fetch(self, season: int, *, refresh: bool = False):
         del refresh
+        key = (
+            config.configured_yahoo_key()
+            if self.provider == "yahoo"
+            else config.configured_sleeper_key()
+        )
+        if self.provider == "sleeper" and key is None:
+            raise ValueError("set FFB_SLEEPER_LEAGUE_ID to select the tracker bundle")
+        if (
+            self.provider == "yahoo"
+            and key is None
+            and os.environ.get("FFB_YAHOO_LEAGUE_KEY", "").strip()
+        ):
+            raise ValueError("FFB_YAHOO_LEAGUE_KEY must be a Yahoo game and league key")
         with _tracker_client() as client:
-            payload = fetch_league_bundle(client, self.cfg)
+            payload = fetch_league_bundle(client, self.cfg, key)
         if payload is None:
             raise ValueError(
                 "tracker has no league bundle; POST a LeagueBundle to /api/league/bundle first"
             )
-        return parse_bundle(payload, season=season)
+        bundle = parse_bundle(payload, season=season)
+        bundle_key = config.namespaced_league_key(
+            bundle.data["source"], bundle.league["league_key"]
+        )
+        if not bundle_key.startswith(f"{self.provider}:") or (
+            key is not None and key != bundle_key
+        ):
+            raise ValueError("Tracker bundle does not match the selected league")
+        return bundle
 
 
 def _publish_report(envelope: dict, league_key: str | None = None) -> None:
@@ -1960,7 +2017,8 @@ def ros(
         store.close()
         console.print(f"[red]No projection sources are available for {season}.[/red]")
         raise typer.Exit(code=1)
-    _warn_source_states(_service(store).status(season), include_adp=False)
+    league_key = _select_league(store, season, league, required=False)
+    _warn_source_states(_service(store).status(season, league_key), include_adp=False)
     games = store.schedule_game_rows(season)
     if not games:
         console.print(
@@ -1968,7 +2026,6 @@ def ros(
             f"playoff slates will be empty. Run `ffb season sync {season} "
             f"--source schedule`.[/yellow]"
         )
-    league_key = _select_league(store, season, league, required=False)
     league_ctx = load_league_context(store, season, league_key)
     consensus = consensus_rows(
         store,
@@ -2112,7 +2169,7 @@ def waivers(
         sources=active_sources,
         cfg=league_ctx.scoring,
     )
-    status = _service(store).status(season)
+    status = _service(store).status(season, league_key)
     injuries = store.injury_rows(season)
     free_agent_keys: set[str] | None = None
     if pool_bundle is None:
@@ -2211,7 +2268,7 @@ def digest(
         store.close()
         _no_league_state(season)
         raise typer.Exit(code=1)
-    status = _service(store).status(season)
+    status = _service(store).status(season, selected)
     injuries = store.injury_rows(season)
     headlines = store.headline_rows(season)
     mentions = store.headline_mention_rows(season)
@@ -2277,8 +2334,9 @@ def rankings(
         store.close()
         console.print(f"[red]No projection sources are available for {season}.[/red]")
         raise typer.Exit(code=1)
-    _warn_source_states(_service(store).status(season), include_adp=False)
-    league = load_league_context(store, season)
+    league_key = _select_league(store, season, None, required=False, accepts_league=False)
+    _warn_source_states(_service(store).status(season, league_key), include_adp=False)
+    league = load_league_context(store, season, league_key)
     rows = consensus_rows(
         store,
         season=season,
@@ -2314,9 +2372,10 @@ def _load_board(season: int, player_pool: str = "draftable") -> tuple[list[dict]
         store.close()
         console.print(f"[red]No projection sources are available for {season}.[/red]")
         raise typer.Exit(code=1)
-    status = _service(store).status(season)
+    league_key = _select_league(store, season, None, required=False, accepts_league=False)
+    status = _service(store).status(season, league_key)
     _warn_source_states(status, include_adp=True)
-    league = load_league_context(store, season)
+    league = load_league_context(store, season, league_key)
     consensus = consensus_rows(
         store,
         season=season,

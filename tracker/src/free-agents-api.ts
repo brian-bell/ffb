@@ -4,9 +4,9 @@ import {
   parseFreeAgents,
   type FreeAgentsBundle,
 } from "./free-agents";
-import { isDefaultLeague, leagueFromParam } from "./league-keys";
+import { configuredDefaultLeague, isDefaultLeague, leagueFromParam, type LeagueDefaultsEnv } from "./league-keys";
 
-export interface FreeAgentsApiEnv {
+export interface FreeAgentsApiEnv extends LeagueDefaultsEnv {
   BOARD: KVNamespace;
 }
 
@@ -45,12 +45,12 @@ async function postFreeAgents(request: Request, env: FreeAgentsApiEnv, url: URL)
   const { bundle } = parsed;
   const leagueKey = freeAgentsLeagueKey(bundle);
   const requested = url.searchParams.get("league");
-  if (requested === null && bundle.source === "yahoo" && !isDefaultLeague(leagueKey)) {
+  if (requested === null && bundle.source === "yahoo" && !isDefaultLeague(leagueKey, configuredDefaultLeague(env))) {
     // A plain GET reads the default league, so silently storing a live Yahoo
     // pool elsewhere (a stale game key, say) would strand it.
     return error(
       "invalid_free_agents",
-      `bundle league ${leagueKey} is not the default league; pass ?league= to store it`,
+      "Bundle league is not the default league; pass ?league= to store it.",
       400,
     );
   }
@@ -60,7 +60,7 @@ async function postFreeAgents(request: Request, env: FreeAgentsApiEnv, url: URL)
     if (named !== leagueKey) {
       return error(
         "invalid_free_agents",
-        `league ${named} does not match bundle league ${leagueKey}`,
+        "Requested league does not match the bundle league.",
         400,
       );
     }
@@ -96,7 +96,7 @@ async function getFreeAgents(env: FreeAgentsApiEnv, url: URL): Promise<Response>
   if (seasonParam === null || !/^[1-9]\d*$/.test(seasonParam)) {
     return error("invalid_request", "Provide a positive integer season query parameter.", 400);
   }
-  const leagueKey = leagueFromParam(url.searchParams.get("league"));
+  const leagueKey = leagueFromParam(url.searchParams.get("league"), configuredDefaultLeague(env));
   if (leagueKey === null) return error("invalid_request", "league must be a nonempty league key", 400);
   const text = await env.BOARD.get(freeAgentsKey(Number(seasonParam), leagueKey));
   if (text === null) return error("not_found", "No free-agent pool stored for that season.", 404);

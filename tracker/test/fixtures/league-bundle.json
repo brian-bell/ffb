@@ -28,8 +28,8 @@
     {
       "team_id": "1",
       "team_key": "1.l.mock-1.t.1",
-      "name": "Brian's Team",
-      "managers": ["Brian"],
+      "name": "Alex's Team",
+      "managers": ["Alex"],
       "is_user_team": true
     }
   ],

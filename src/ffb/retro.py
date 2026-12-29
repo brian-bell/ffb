@@ -57,7 +57,7 @@ def league_snapshot_segment(league_key: str | None) -> str:
     existing snapshots stay readable; any other league nests under its own
     segment. ``:`` becomes ``_`` because the key is used as a path.
     """
-    if not league_key or league_key == config.YAHOO_LEAGUE_KEY:
+    if not league_key or league_key == config.yahoo_legacy_key():
         return ""
     return f"{league_key.replace(':', '_')}/"
 

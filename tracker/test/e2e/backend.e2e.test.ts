@@ -1,3 +1,4 @@
+import { DEFAULT_LEAGUE_KEY } from "../../src/league-keys";
 import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
 import { BOARD_KEY } from "../../src/board";
@@ -59,7 +60,7 @@ describe("generated backend contract", () => {
       source: "fixture",
       synced_at: "2026-07-22T12:00:00Z",
     });
-    expect(accepted.body).not.toContain("Brian");
+    expect(accepted.body).not.toContain("Alex");
 
     const rejected = await api.postLeagueBundle({ ...leagueBundleFixture, extra: "typo" });
     expect(rejected.status).toBe(400);
@@ -298,7 +299,7 @@ describe("generated backend contract", () => {
       name: "Live E2E",
       rounds: 2,
       teams: [
-        { name: "Brian", is_user: true },
+        { name: "Alex", is_user: true },
         { name: "Other", is_user: false },
       ],
     });
@@ -312,11 +313,12 @@ describe("generated backend contract", () => {
       mock: { strategy_version: "market-need-v1", variance_preset: "realistic" },
       revision: 0,
       picks: [],
-      next: { overall_pick: 1, team_name: "Brian", is_user: true },
+      next: { overall_pick: 1, team_name: "Your team", is_user: true },
     });
     expect((await api.getDraft()).body).toBe(liveBefore.body);
     expect(await liveTableSnapshot()).toEqual(liveRowsBefore);
 
+    const mockUser = created.json?.teams?.find(team => team.is_user)?.name;
     const mockId = created.json?.mock?.id;
     if (!mockId) throw new Error("created mock did not include an ID");
     const advanced = await api.recordMockPlayer(mockId, mockBoard.players[0]!.key, 0);
@@ -332,7 +334,7 @@ describe("generated backend contract", () => {
         overall_pick: 4,
         round: 2,
         round_pick: 2,
-        team_name: "Brian",
+        team_name: mockUser,
         is_user: true,
       },
     });
@@ -374,7 +376,7 @@ describe("generated backend contract", () => {
       can_undo: false,
       revision: resumed.json!.revision + 1,
       picks: [],
-      next: { overall_pick: 1, team_name: "Brian" },
+      next: { overall_pick: 1, team_name: mockUser },
     });
     expect((await api.getDraft()).body).toBe(liveBefore.body);
     expect(await liveTableSnapshot()).toEqual(liveRowsBefore);
@@ -394,7 +396,7 @@ describe("generated backend contract", () => {
       can_undo: false,
       revision: replayed.json!.revision + 1,
       picks: [],
-      next: { overall_pick: 1, team_name: "Brian" },
+      next: { overall_pick: 1, team_name: mockUser },
     });
     expect((await api.getDraft()).body).toBe(liveBefore.body);
     expect(await liveTableSnapshot()).toEqual(liveRowsBefore);
@@ -448,7 +450,7 @@ describe("generated backend contract", () => {
       )).toBe(true);
       const clock = mockClockState(state.lifecycle!, state.teams!, state.mock!.rounds, state.next ?? null);
       if (state.complete) expect(clock.summary).toBe("Draft complete");
-      else expect(clock.summary).toContain("Brian is on the clock");
+      else expect(clock.summary).toContain(`${mockUser} is on the clock`);
       view = { ...view, searchQuery: "mock" };
     }
 
@@ -510,7 +512,7 @@ describe("in-season report publish", () => {
       const posted = await api.publishInseason(kind, envelopes[kind]);
       expect(posted.status, `${kind}: ${posted.body}`).toBe(200);
       expect(posted.json).toMatchObject({ kind, season: 2024, week: 1 });
-      expect(await env.BOARD.get(inseasonKey(2024, kind, 1))).toBe(envelopes[kind]);
+      expect(await env.BOARD.get(inseasonKey(2024, kind, 1, DEFAULT_LEAGUE_KEY))).toBe(envelopes[kind]);
       const replay = await api.publishInseason(kind, envelopes[kind]);
       expect(replay.status).toBe(200);
     }
@@ -523,7 +525,7 @@ describe("in-season report publish", () => {
     const view1 = week1.json!;
     expect(view1.week).toBe(1);
     expect(view1.weeks).toEqual([1]);
-    expect(view1.cards.lineup.envelope?.team_name).toBe("Brian's Team");
+    expect(view1.cards.lineup.envelope?.team_name).toBe("Alex's Team");
     expect(view1.cards.digest.envelope?.kind).toBe("digest");
     expect(view1.cards.retro.envelope).toBeNull();
     expect(view1.cards.ros.envelope?.kind).toBe("ros");

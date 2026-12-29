@@ -22,3 +22,15 @@ docs/plans/
 
 # Local secrets (tracker, Anthropic, Cloudflare keys)
 .env
+.env.*
+!.env.example
+.dev.vars*
+.private/
+private/
+wrangler.private.*
+*.duckdb*
+*.sqlite*
+*.db
+/drafts/*
+!/drafts/README.md
+!/drafts/example-2026.json

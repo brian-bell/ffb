@@ -198,7 +198,8 @@ holds the bundle's own raw `league.league_key`. `replace_league_state` replaces
 one league's state rather than the season's, and resolves roster ids through
 that league's own crosswalk column, so Yahoo and Sleeper coexist in one season.
 Reads take an optional `league_key`; without one they use the season's only
-league, else the configured Yahoo league, else the most recently synced.
+league or the stored league in `FFB_YAHOO_LEAGUE_KEY`. Ambiguous default reads
+stop instead of changing leagues based on sync order.
 
 `lineup`, `retro`, `ros` and `digest` expose that as `--league`, resolved once
 by `cli._select_league` and threaded into `store.league_context` /
@@ -212,8 +213,7 @@ LeagueBundle posted to the tracker and pulled with
 `ffb league sync --from-tracker`, or as a fixture through `FixtureLeagueSource`; both exercise the provider boundary and
 storage model without network access.
 
-`sources/sleeper_league.py` is a thin Sleeper peer for Brian's second league
-(`sleeper:1395854363380965376`). It maps raw Sleeper responses into the same
+`sources/sleeper_league.py` is a thin provider adapter. It maps raw Sleeper responses into the same
 provider-neutral `LeagueBundle` Yahoo produces, validated by `parse_bundle`
 (`source: "sleeper"`), so the later multi-league cutover widens one contract
 rather than two. `ffb league sync --league sleeper` fetches or replays

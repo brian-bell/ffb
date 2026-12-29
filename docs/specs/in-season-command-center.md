@@ -83,7 +83,7 @@ existing report dict, unchanged.
   "season": 2026,
   "week": 2,
   "generated_at": "2026-09-20T13:05:12Z",
-  "team_name": "Bell Curve",
+  "team_name": "Harbor Hawks",
   "context": {},
   "report": {}
 }
@@ -250,7 +250,7 @@ Route `GET /command` serves static HTML and a client bundle, same as `/` and
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ FFB Command  League [Money League ▾]  Week ‹ 2 ›  Bell Curve  ROS, 6d│
+│ FFB Command  League [Money League ▾]  Week ‹ 2 ›  Harbor Hawks  ROS, 6d│
 ├───────────────────────────────────────────────┬──────────────────────┤
 │ LINEUP (2 columns)                            │ NEWS                 │
 │ Δ +5.2 to optimal · moves · close calls       │ flagged roster       │

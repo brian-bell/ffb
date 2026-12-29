@@ -16,7 +16,7 @@ describe("draft store", () => {
       name: "Home League",
       rounds: 2,
       teams: [
-        { name: "Brian", is_user: true },
+        { name: "Alex", is_user: true },
         { name: "Team Two", is_user: false },
       ],
     });
@@ -25,11 +25,11 @@ describe("draft store", () => {
       configured: true,
       draft: { name: "Home League", rounds: 2, team_count: 2 },
       teams: [
-        { name: "Brian", draft_slot: 0, is_user: true },
+        { name: "Alex", draft_slot: 0, is_user: true },
         { name: "Team Two", draft_slot: 1, is_user: false },
       ],
       picks: [],
-      next: { overall_pick: 1, team_name: "Brian", direction: "forward" },
+      next: { overall_pick: 1, team_name: "Alex", direction: "forward" },
       complete: false,
       revision: 0,
     });
@@ -40,13 +40,13 @@ describe("draft store", () => {
       name: "Home League",
       rounds: 2,
       teams: [
-        { name: "Brian", is_user: true },
+        { name: "Alex", is_user: true },
         { name: "Team Two", is_user: false },
       ],
     });
     await recordPick(env.DB, { key: "p1", name: "Player One", pos: "RB", team: "BUF" }, 1);
     await expect(getDraftState(env.DB)).resolves.toMatchObject({
-      picks: [{ overall_pick: 1, player_key: "p1", player_name: "Player One", team_name: "Brian" }],
+      picks: [{ overall_pick: 1, player_key: "p1", player_name: "Player One", team_name: "Alex" }],
       next: { overall_pick: 2, team_name: "Team Two" },
     });
     expect(await undoLatestPick(env.DB, 2)).toBe("stale_draft");

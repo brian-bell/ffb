@@ -1,12 +1,12 @@
 ---
 name: yahoo-league-bundle
-description: Capture Brian's Yahoo MCFFL league (settings, teams, current-week rosters) from the live Yahoo Fantasy UI into a closed-schema LeagueBundle and ingest it through the tracker's POST /api/league/bundle. Use when the tracker's Yahoo bundle is stale or the wrong week (make refresh prints "bundle yahoo:470.l.928421 ... STALE"), when rosters changed after the morning post, or when asked to run, rebuild, or re-post the Yahoo league bundle.
+description: Capture the configured Yahoo league from the signed-in Yahoo Fantasy UI and POST a validated LeagueBundle to the tracker when the Yahoo bundle is missing, stale, or requested.
 ---
 
 # Yahoo league bundle
 
-Produce one `LeagueBundle` for MCFFL (`470.l.928421`, 10 teams, user team
-Turkey Supreme) from the live Yahoo UI, validate it with the repo's own
+Produce one `LeagueBundle` for the privately configured Yahoo league
+from the live Yahoo UI, validate it with the repo's own
 contract, POST it to the tracker, and read it back. The contract, stat map,
 and error table live in [docs/grok-bot-prompt.md](../../../docs/grok-bot-prompt.md);
 the Worker side is in [docs/tracker.md](../../../docs/tracker.md).
@@ -15,8 +15,9 @@ the Worker side is in [docs/tracker.md](../../../docs/tracker.md).
 
 - Read-only on Yahoo: same-origin GETs only. Never change a lineup, waiver,
   or setting, and never call Yahoo APIs.
-- Secrets come only from the repo `.env` (`FFB_TRACKER_URL`,
-  `FFB_TRACKER_API_KEY`). Source it inside each Bash call and never print it.
+- Secrets come only from the repo `.env` and process environment (`FFB_TRACKER_URL`,
+  `FFB_TRACKER_API_KEY`). Get the existing Yahoo key, Yahoo page, and team name
+  from `FFB_YAHOO_LEAGUE_KEY`, `FFB_YAHOO_LEAGUE_URL`, and `FFB_YAHOO_TEAM_NAME`. Source it inside each Bash call and never print it.
 - Manager nicknames only. The capture never reads the Teams page email
   column; the builder rejects any `@` or `<` in the bundle.
 - Keep captures and bundles in the scratchpad, never in git.
@@ -36,15 +37,15 @@ and the sourced `.env` in every call that uses them.
    set -a && . ./.env && set +a
    UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/128 Safari/537.36'
    curl -s -H "Authorization: Bearer $FFB_TRACKER_API_KEY" -A "$UA" \
-     "$FFB_TRACKER_URL/api/league/bundle?league=yahoo:470.l.928421" > "$SCRATCH/previous.json"
+     "$FFB_TRACKER_URL/api/league/bundle?league=yahoo:${FFB_YAHOO_LEAGUE_KEY#yahoo:}" > "$SCRATCH/previous.json"
    ```
 
 2. **Capture.** In Chrome (Claude in Chrome: `navigate` +
    `javascript_tool`; Chrome is already signed in to Yahoo), open
-   `https://football.fantasysports.yahoo.com/f1/928421` and run the full
+   the configured `FFB_YAHOO_LEAGUE_URL` and run the full
    contents of [scripts/capture.js](scripts/capture.js). It reads the league
    home, Settings, Teams, and all ten roster pages and returns a summary.
-   Expect `game_keys: ["470"]`, `league_name: "MCFFL"`, the current `week`,
+   Expect the configured game key, the league’s actual name, the current `week`,
    `teams: 10`, `slots: 150`, and up to 15 players per team. A thrown error
    names the roster row it could not parse; stop and report it rather than
    patching data by hand. Note the summary's `bytes`, `sha256`, and `parts`;
@@ -76,6 +77,7 @@ and the sourced `.env` in every call that uses them.
    uv run python .agents/skills/yahoo-league-bundle/scripts/build_bundle.py \
      "$SCRATCH/capture.parts" --season 2026 --out "$SCRATCH/bundle.json" \
      --expect-sha256 <sha256> --expect-bytes <bytes> \
+     --user-team "$FFB_YAHOO_TEAM_NAME" --league-key "$FFB_YAHOO_LEAGUE_KEY" \
      --previous "$SCRATCH/previous.json"
    ```
 
@@ -96,7 +98,7 @@ and the sourced `.env` in every call that uses them.
    UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/128 Safari/537.36'
    H=(-H "Authorization: Bearer $FFB_TRACKER_API_KEY" -A "$UA"
       -H "Origin: $FFB_TRACKER_URL" -H "Referer: $FFB_TRACKER_URL/command")
-   URL="$FFB_TRACKER_URL/api/league/bundle?league=yahoo:470.l.928421"
+   URL="$FFB_TRACKER_URL/api/league/bundle?league=yahoo:${FFB_YAHOO_LEAGUE_KEY#yahoo:}"
    curl -s -w '\nHTTP %{http_code}\n' -X POST "${H[@]}" \
      -H 'Content-Type: application/json' --data-binary @"$SCRATCH/bundle.json" "$URL"
    curl -s "${H[@]}" "$URL" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["synced_at"], d["league"]["current_week"], len(d["teams"]), sum(len(r["players"]) for r in d["rosters"]))'
@@ -109,7 +111,7 @@ and the sourced `.env` in every call that uses them.
    `docs/grok-bot-prompt.md`.
 
 6. **Report** season, week, teams, players, `synced_at`, and the roster
-   changes the builder printed. Notify Brian if he is away. If `make refresh`
+   changes the builder printed. Notify the operator if they are away. If `make refresh`
    ended with a `next:` line for the stale bundle, run the command it printed
    (`make refresh ARGS="--skip-sync --yahoo-only --week W"`); otherwise offer
    it if the Yahoo command-center cards should pick up the new rosters.
@@ -128,19 +130,19 @@ and the sourced `.env` in every call that uses them.
   the builder requires that multiset to match Roster Positions. Rows whose text
   contains `(Empty)` count as slots but not players. Yahoo limits the roster
   by total size, so each `(Empty)` starting slot adds one extra BN row (week 7
-  of 2026: Pardoe Crawdads started no QB and rendered an empty QB row plus 8
+  of 2026: Maple Meteors started no QB and rendered an empty QB row plus 8
   BN rows for 7 BN positions, all 8 filled). The builder allows extra BN rows
   up to the number of empty starting slots and rejects any other extra. The
   capture expects the slot label to stay in the first cell. If Yahoo instead
   drops the row or blanks that label, the team fails closed ("roster row
   without a slot label" or "missing" slots). Check the page before relaxing
-  either check. MCFFL has no IR/IL slots.
+  either check. The example league has no IR/IL slots.
 - Filled rows have at least six cells. The player id is in
   `pid=`/`playerid="…"` attributes, the name is `a.name`, and
-  `"<Tm> - <POS[,POS]>"` gives team and positions. Brian's own (editable) team
+  `"<Tm> - <POS[,POS]>"` gives team and positions. The user’s own (editable) team
   page has one fewer cell per row than other teams' pages, which is why the
   script does not index cells.
-- Yahoo never renders player keys; `470.l.928421` on the Settings page
+- Yahoo never renders player keys; `470.l.999999` on the Settings page
   confirms the game key, so keys are `<game>.p.<id>`.
 - Team defenses have ids `1000NN` and positions `DEF`. Their display names are
   nicknames ("Lions", "49ers").

@@ -100,7 +100,7 @@ function completeYahooMock(preset: VariancePreset, seed: number, userSlot: numbe
 }
 
 describe("mock draft", () => {
-  it("starts slot 1 with Brian on the first pick and no simulated picks", () => {
+  it("starts slot 1 with the user on the first pick and no simulated picks", () => {
     const mock = startMock(board, { user_slot: 1, seed: 8042 }, unusedStrategy);
 
     expect(mock).toMatchObject({
@@ -113,7 +113,7 @@ describe("mock draft", () => {
         overall_pick: 1,
         round: 1,
         round_pick: 1,
-        team_name: "Brian",
+        team_name: "Your team",
         is_user: true,
       },
       complete: false,
@@ -121,10 +121,10 @@ describe("mock draft", () => {
       rng_state: 8042,
     });
     expect(mock.teams).toHaveLength(12);
-    expect(mock.teams[0]).toEqual({ id: 1, name: "Brian", draft_slot: 0, is_user: true });
+    expect(mock.teams[0]).toEqual({ id: 1, name: "Your team", draft_slot: 0, is_user: true });
   });
 
-  it("reproducibly simulates legal picks before Brian's slot 4 turn", () => {
+  it("reproducibly simulates legal picks before the user’s slot 4 turn", () => {
     const first = startMock(board, { user_slot: 4, seed: 8042 }, seededMarketStrategy);
     const replay = startMock(board, { user_slot: 4, seed: 8042 }, seededMarketStrategy);
 
@@ -136,7 +136,7 @@ describe("mock draft", () => {
       overall_pick: 4,
       round: 1,
       round_pick: 4,
-      team_name: "Brian",
+      team_name: "Your team",
       is_user: true,
     });
     expect(first.revision).toBe(3);
@@ -146,7 +146,7 @@ describe("mock draft", () => {
     );
   });
 
-  it("records Brian's 1.04 pick and advances across round 1 to his round-2 turn", () => {
+  it("records the user's 1.04 pick and advances across round 1 to their round-2 turn", () => {
     const started = startMock(board, { user_slot: 4, seed: 8042 }, seededMarketStrategy);
     const selected = buildPlayerPool(board.players, started.picks).available[0]!;
 
@@ -162,7 +162,7 @@ describe("mock draft", () => {
       round: 1,
       round_pick: 4,
       draft_slot: 3,
-      team_name: "Brian",
+      team_name: "Your team",
       player_key: selected.key,
       source: "user",
     });
@@ -176,7 +176,7 @@ describe("mock draft", () => {
       overall_pick: 21,
       round: 2,
       round_pick: 9,
-      team_name: "Brian",
+      team_name: "Your team",
       is_user: true,
       direction: "reverse",
     });
@@ -283,16 +283,16 @@ describe("mock draft", () => {
       team_count: 2,
       rounds: 2,
       teams: [
-        { id: 1, name: "Brian", draft_slot: 0, is_user: true },
+        { id: 1, name: "Your team", draft_slot: 0, is_user: true },
         { id: 2, name: "CPU 2", draft_slot: 1, is_user: false },
       ],
       picks: [
-        { overall_pick: 1, round: 1, round_pick: 1, team_name: "Brian", draft_slot: 0,
+        { overall_pick: 1, round: 1, round_pick: 1, team_name: "Your team", draft_slot: 0,
           player_key: "owned-def", player_name: "Owned DEF", player_pos: "DEF", player_team: "ONE", source: "user" },
         { overall_pick: 2, round: 1, round_pick: 2, team_name: "CPU 2", draft_slot: 1,
           player_key: "owned-qb", player_name: "Owned QB", player_pos: "QB", player_team: "TWO", source: "simulated" },
       ],
-      next: { overall_pick: 3, round: 2, round_pick: 1, team_id: 1, team_name: "Brian", is_user: true, direction: "reverse" },
+      next: { overall_pick: 3, round: 2, round_pick: 1, team_id: 1, team_name: "Your team", is_user: true, direction: "reverse" },
       complete: false,
       revision: 2,
       rng_state: 1,

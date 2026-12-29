@@ -85,7 +85,7 @@ def test_digest_shows_roster_injury_watch_and_other(tmp_path, monkeypatch):
     result = runner.invoke(app, ["digest", "2024"], env=env)
     assert result.exit_code == 0, result.output
     assert "Week 1 news digest" in result.output
-    assert "Brian's Team" in result.output
+    assert "Alex's Team" in result.output
     assert "Derrick Henry" in result.output
     assert "QUESTIONABLE" in result.output
     assert "Limited Friday" in result.output
@@ -140,7 +140,7 @@ def test_digest_prompts_label_a_rival_rostered_player(tmp_path, monkeypatch):
     assert rival.endswith("[names: Rival Receiver (WR, rostered by Other Team)]")
     henry = next(line for line in sonnet.splitlines() if "Henry questionable" in line)
     assert henry.endswith("[names: Derrick Henry (RB, mine)]")
-    assert "[roster: mine, on Brian's Team]" in sonnet
+    assert "[roster: mine, on Alex's Team]" in sonnet
     assert "Week 1 brief" in result.output
     assert "Tuesday" not in result.output
 

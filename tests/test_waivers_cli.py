@@ -3,7 +3,11 @@
 Yahoo pools are covered in ``test_waivers_yahoo_cli``.
 """
 
+import json
+
 from ffb.cli import app
+from ffb.snapshot import SnapshotCache
+from ffb.sources import crosswalk, schedule
 from ffb.store import Store
 
 from .cli_plain import PlainCliRunner
@@ -74,10 +78,71 @@ def test_waivers_publish_posts_the_full_report_to_the_sleeper_slot(tmp_path, mon
     assert set(envelope) == ENVELOPE_KEYS
     assert envelope["kind"] == "waivers"
     assert envelope["week"] == 2
-    assert envelope["team_name"] == "Steelers Nation"
+    assert envelope["team_name"] == "Iron City Owls"
     assert set(envelope["context"]) == {"league_synced_at", "projection_sources"}
     assert envelope["context"]["projection_sources"] == ["sleeper"]
     report = envelope["report"]
     assert report["candidates"][0]["name"] == "Waiver Back"
     assert report["candidates"][0]["replaces"] == "Deep Bench"
     assert report["trending_available"] is False
+
+
+def test_named_reports_and_source_status_work_without_a_default(tmp_path):
+    """Selecting a report league must also select the league for source checks."""
+    from .test_lineup_cli import FIXTURE, XWALK
+
+    env = _waiver_env(tmp_path)
+    yahoo = tmp_path / "yahoo.json"
+    payload = json.loads(FIXTURE.read_text().replace("1.l.sit", "470.l.999998"))
+    payload["league"]["season"] = 2026
+    yahoo.write_text(json.dumps(payload))
+    synced = runner.invoke(app, ["league", "sync", "2026", "--fixture", str(yahoo)], env=env)
+    assert synced.exit_code == 0, synced.output
+
+    cache = SnapshotCache(tmp_path / "snapshots")
+    cache.put_json(crosswalk.snapshot_key(), json.loads(XWALK.read_text()))
+    games = json.loads((FIXTURE.parent / "schedule_sample.json").read_text())
+    cache.put_json(
+        schedule.snapshot_key(2026),
+        [game | {"season": 2026} for game in games if isinstance(game, dict)],
+    )
+    result = runner.invoke(
+        app, ["season", "sync", "2026", "--offline", "--source", "schedule"], env=env
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert "ready schedule:" in result.output
+
+    configured = {**env, "FFB_YAHOO_LEAGUE_KEY": "470.l.999999"}
+    for command in ("lineup", "ros", "waivers", "digest"):
+        result = runner.invoke(app, [command, "2026", "--league", "sleeper"], env=env)
+        assert result.exit_code == 0, (command, result.output, result.exception)
+    result = runner.invoke(app, ["ros", "2026", "--league", "yahoo:470.l.999998"], env=configured)
+    assert result.exit_code == 0, (result.output, result.exception)
+    for options in (env, configured):
+        for command in (["rankings"], ["board", "export"]):
+            result = runner.invoke(app, [*command, "2026"], env=options)
+            assert result.exit_code == 1
+            assert "FFB_YAHOO_LEAGUE_KEY" in result.output
+            assert "yahoo:470.l.999998" in result.output
+        result = runner.invoke(app, ["season", "status", "2026"], env=options)
+        assert result.exit_code == 0, (result.output, result.exception)
+        assert "FFB_YAHOO_LEAGUE_KEY" in result.output
+        machine = runner.invoke(app, ["season", "status", "2026", "--json"], env=options)
+        assert machine.exit_code == 0, (machine.output, machine.exception)
+        status = json.loads(machine.output)
+        assert status["league"]["state"] == "ambiguous"
+        assert {source["name"]: source["state"] for source in status["sources"]}[
+            "schedule"
+        ] == "ready"
+
+    for selection in ("yahoo", "yahoo:470.l.999998"):
+        result = runner.invoke(app, ["lineup", "2026", "--league", selection], env=env)
+        assert result.exit_code == 1
+        assert "FFB_YAHOO_LEAGUE_KEY" in result.output
+        assert "yahoo:470.l.999998" in result.output
+    assert not cache.has("lineup/yahoo_470.l.999998/2026_week1")
+    result = runner.invoke(app, ["ros", "2026", "--league", "yahoo"], env=configured)
+    assert result.exit_code == 1
+    assert "yahoo:470.l.999998" in result.output
+    assert "--league" in result.output
+    assert "470.l.999999" not in result.output

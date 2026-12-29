@@ -13,8 +13,8 @@ from ffb.digest import headline_owners
 from .test_digest import _week3_report
 
 SONNET_GOLDEN = """\
-Week 3 digest for Turkey Supreme.
-[roster: mine, on Turkey Supreme]
+Week 3 digest for Harbor Hawks.
+[roster: mine, on Harbor Hawks]
 - Rico Dowdle (RB) flag=none note=
   * Rico Dowdle remains out [names: Rico Dowdle (RB, mine)]
 - Kyle Monangai (RB) flag=none note=

@@ -234,7 +234,7 @@ def test_sleeper_lineup_prints_sit_start_with_full_ppr(tmp_path):
     assert result.exit_code == 0, result.output
     output = " ".join(result.output.split())
     assert "Week 2" in result.output
-    assert "Steelers Nation" in result.output
+    assert "Iron City Owls" in result.output
     assert "Derrick Henry" in result.output
     assert "Slow Back" in result.output
     assert "Start" in result.output

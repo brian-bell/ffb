@@ -17,6 +17,34 @@ Defaults are relative to the repository root:
 All three default locations are gitignored. Tests use committed fixtures and
 temporary directories instead of this operator state.
 
+## Private operator setup
+
+Keep these settings out of Git. Use the ignored `.env` (see [`.env.example`](../.env.example))
+for `make refresh`, `FFB_ENV_FILE` to name another private file, or export them
+in the environment before running the CLI directly. Load a shell env file with
+`set -a; . "./.env"; set +a` only if you trust its contents.
+
+- Set `FFB_TRACKER_URL` and `FFB_TRACKER_API_KEY` for authenticated tracker calls.
+- Set `FFB_YAHOO_LEAGUE_KEY` to the existing Yahoo key, raw or `yahoo:`-prefixed.
+  The CLI requires it when selecting a real Yahoo league, even when only one
+  is stored or when you pass `--league`. This preserves existing Yahoo snapshot
+  paths. When several leagues are stored, commands without `--league` select
+  the configured Yahoo league or stop if it is not found. A tracker import
+  can read the Worker's authenticated default; refresh discovers it through
+  `/api/leagues`.
+- Set `FFB_YAHOO_LEAGUE_URL` and `FFB_YAHOO_TEAM_NAME` for browser capture.
+  Set `FFB_SLEEPER_LEAGUE_ID` and `FFB_SLEEPER_USER_ID` for the existing Sleeper
+  league and user. The aliases do not require publishing the identifiers.
+- Keep saved real drafts in an ignored `private/` directory or outside the
+  checkout; see [replay input and recovery](../drafts/README.md).
+
+Before promoting a new release, provision the private deploy config using the
+**same** existing resource IDs, route, Worker name and Yahoo key. Confirm that
+an authenticated directory request lists the expected leagues, that an omitted
+`league` reads the expected bundle and legacy report/actuals, and that a private
+replay can be opened in the operator's browser without sending draft writes.
+These are operator checks, not steps the offline test suite performs.
+
 ## Synchronizing season data
 
 ```sh
@@ -27,9 +55,7 @@ uv run ffb season sync 2026 --offline --rebuild
 uv run ffb season sync 2026 --source projections
 uv run ffb season sync 2026 --week 1 --source projections
 uv run ffb lineup 2026
-FFB_SLEEPER_LEAGUE_ID=1395854363380965376 \
-FFB_SLEEPER_USER_ID=1395866680286003200 \
-  uv run ffb lineup 2026 --league sleeper
+uv run ffb lineup 2026 --league sleeper
 uv run ffb retro 2026 --week 1 --fixture PATH
 uv run ffb lineup 2026 --force              # replace the locked sit/start snapshot
 uv run ffb retro 2026 --week 1 --fixture PATH --force   # replace locked actuals
@@ -113,7 +139,7 @@ bundle, that rerun (`make refresh ARGS="--skip-sync --yahoo-only --week W"`)
 publishes only the three Yahoo cards. `--allow-stale` publishes Yahoo cards
 from the stale bundle instead. Pass `ARGS="--week-roll"` on Wednesday, `ARGS="--sunday"` before
 kickoff, or `ARGS="--dry-run"` to preview; a dry run lists skipped steps as
-`would skip:`. Full output lands in `data/refresh-logs/`.
+`would skip:`. Redacted output lands in `data/refresh-logs/`.
 The daily Wed–Sun job that drives `make refresh`, including the Yahoo actuals
 scrape and stale-bundle handling, is documented step by step in
 [refresh-job.md](refresh-job.md).
@@ -284,8 +310,9 @@ the third-source evaluation are in
 [retro-feedback-loop.md](specs/retro-feedback-loop.md).
 
 `ffb calibrate waivers SEASON --week N` grades free agents from those priors.
-It defaults to `sleeper:1395854363380965376` and exits 1 for Yahoo. It needs
-that season's snapshots and Sleeper scoring in the store.
+It defaults to the league selected by `FFB_SLEEPER_LEAGUE_ID`. With no setting,
+pass `--league` with a full Sleeper key. Yahoo is not supported. This needs
+that season’s snapshots and Sleeper scoring in the store.
 
 ## Local tracker
 
@@ -308,18 +335,26 @@ commands with `--publish`.
 
 ## Production resources and secrets
 
-`tracker/wrangler.jsonc` contains the provisioned KV namespace, D1 database, and
-`ffb.bbell.dev` custom-domain route. Those resource identifiers are non-secret
-deployment configuration. `TRACKER_API_KEY` is a Wrangler secret:
+`tracker/wrangler.jsonc` is local-only and contains disposable binding IDs.
+Keep the deployment copy next to it as the ignored `tracker/wrangler.private.json`
+so relative paths still resolve. The private file must be plain JSON without comments. Preserve the existing Worker name, route,
+KV `BOARD` ID, D1 `DB` ID and migrations directory, asset binding, and settings.
+Keep `upload_source_maps` disabled: Wrangler’s local dry-run map can include
+an absolute checkout path and is not a release artifact.
+Provision `FFB_YAHOO_LEAGUE_KEY` as a Worker secret with the exact existing Yahoo
+key so Wrangler does not print it as a deploy variable. Keep `TRACKER_API_KEY`
+provisioned as a Worker secret too. Neither value belongs in deploy JSON. Add
+`"secrets": {"required": ["TRACKER_API_KEY", "FFB_YAHOO_LEAGUE_KEY"]}` to the
+private config. `make deploy-app` checks those secret names before migrations,
+and Wrangler also requires them when deploying.
 
-```sh
-cd tracker
-npx wrangler login
-npx wrangler secret put TRACKER_API_KEY
-```
-
-The GitHub release workflow additionally needs repository secrets
-`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+Set `FFB_WRANGLER_CONFIG` to the private file's absolute path for Make. For the
+release workflow, set the protected `FFB_WRANGLER_CONFIG_JSON` GitHub secret to
+that private JSON (without comments), alongside `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID`. It is materialized only on the runner and is not
+packaged as a public asset. The workflow registers the deployment route, zone,
+and KV/D1 identifiers for masking before running Wrangler. Provision and verify those inputs before creating
+a release; do not run the release workflow to test this configuration.
 
 ## Deploying
 

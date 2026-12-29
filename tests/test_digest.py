@@ -202,10 +202,10 @@ def test_build_digest_groups_roster_watch_and_other():
         ],
         league_keys={"12626"},
         week=1,
-        team_name="Brian's Team",
+        team_name="Alex's Team",
     )
     assert report["week"] == 1
-    assert report["team_name"] == "Brian's Team"
+    assert report["team_name"] == "Alex's Team"
     assert report["injury_as_of"] == "2026-09-12T08:00:00Z"
     assert report["roster"][0]["injury"]["status"] == "QUESTIONABLE"
     assert report["roster"][0]["headlines"][0]["headline"].startswith("Derrick Henry")
@@ -217,7 +217,7 @@ def test_build_digest_groups_roster_watch_and_other():
 
 
 TEAMS = [
-    {"team_key": "t.1", "name": "Turkey Supreme", "is_user_team": True},
+    {"team_key": "t.1", "name": "Harbor Hawks", "is_user_team": True},
     {"team_key": "t.5", "name": "WM Diners", "is_user_team": False},
     {"team_key": "t.7", "name": "Wigwams", "is_user_team": False},
 ]
@@ -287,7 +287,7 @@ def _week3_report():
         mentions=mentions,
         league_keys={"dowdle", "monangai", "nacua", "cw"},
         week=3,
-        team_name="Turkey Supreme",
+        team_name="Harbor Hawks",
     )
     return report, mentions, league_owners(league_rows, TEAMS)
 

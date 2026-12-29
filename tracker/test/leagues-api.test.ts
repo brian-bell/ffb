@@ -7,7 +7,7 @@ import fixtureJson from "./fixtures/league-bundle.json";
 
 const KEY = "test-secret-key";
 const URL_ = "https://x/api/leagues";
-const SLEEPER = "sleeper:1395854363380965376";
+const SLEEPER = "sleeper:1000000000000000042";
 
 function bearer(key = KEY): HeadersInit {
   return { Authorization: `Bearer ${key}` };
@@ -109,22 +109,22 @@ describe("Worker GET /api/leagues", () => {
 
 describe("leagueKeyFromBundleKey", () => {
   it("maps the v1 key to the league it held", () => {
-    expect(leagueKeyFromBundleKey(LEAGUE_BUNDLE_KEY)).toBe(DEFAULT_LEAGUE_KEY);
+    expect(leagueKeyFromBundleKey(LEAGUE_BUNDLE_KEY, DEFAULT_LEAGUE_KEY)).toBe(DEFAULT_LEAGUE_KEY);
   });
 
   it("round-trips a v2 key, colon and all", () => {
     for (const key of [DEFAULT_LEAGUE_KEY, SLEEPER, "sleeper:a b", "yahoo:x%y"]) {
-      expect(leagueKeyFromBundleKey(leagueBundleKey(key))).toBe(key);
+      expect(leagueKeyFromBundleKey(leagueBundleKey(key), DEFAULT_LEAGUE_KEY)).toBe(key);
     }
   });
 
   it("rejects keys that are not bundle keys", () => {
-    expect(leagueKeyFromBundleKey("inseason:v2:2026:yahoo:lineup:3")).toBeNull();
-    expect(leagueKeyFromBundleKey("league:bundle::current")).toBeNull();
+    expect(leagueKeyFromBundleKey("inseason:v2:2026:yahoo:lineup:3", DEFAULT_LEAGUE_KEY)).toBeNull();
+    expect(leagueKeyFromBundleKey("league:bundle::current", DEFAULT_LEAGUE_KEY)).toBeNull();
     // An unencoded colon in the slug is ambiguous, so it was never one of ours.
-    expect(leagueKeyFromBundleKey("league:bundle:yahoo:470.l.1:current")).toBeNull();
-    expect(leagueKeyFromBundleKey("league:bundle:yahoo%3Ax")).toBeNull();
-    expect(leagueKeyFromBundleKey("league:bundle:%E0%A4%A:current")).toBeNull();
+    expect(leagueKeyFromBundleKey("league:bundle:yahoo:470.l.1:current", DEFAULT_LEAGUE_KEY)).toBeNull();
+    expect(leagueKeyFromBundleKey("league:bundle:yahoo%3Ax", DEFAULT_LEAGUE_KEY)).toBeNull();
+    expect(leagueKeyFromBundleKey("league:bundle:%E0%A4%A:current", DEFAULT_LEAGUE_KEY)).toBeNull();
   });
 });
 
@@ -179,5 +179,19 @@ describe("league directory ordering and labels", () => {
     expect(labels.get("sleeper:9")).toBe("Dynasty · sleeper");
     expect(labels.get("sleeper:3")).toBe("Redraft");
     expect(new Set(labels.values()).size).toBe(4);
+  });
+});
+
+it("uses the configured Yahoo key for legacy discovery", async () => {
+  const { handleLeaguesApi } = await import("../src/leagues-api");
+  const configured = "yahoo:470.l.999998";
+  await env.BOARD.put("league:bundle:current", JSON.stringify({ league: { name: "Harbor League" } }));
+  const response = await handleLeaguesApi(new Request("https://tracker.example.test/api/leagues"), {
+    ...env,
+    FFB_YAHOO_LEAGUE_KEY: configured,
+  });
+  expect(await response.json()).toMatchObject({
+    default_league: configured,
+    leagues: [{ league_key: configured, name: "Harbor League" }],
   });
 });

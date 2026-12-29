@@ -335,7 +335,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("capture", type=Path)
     parser.add_argument("--season", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--user-team", default="Turkey Supreme")
+    parser.add_argument("--user-team", required=True)
+    parser.add_argument("--league-key", required=True, help="Expected Yahoo key, raw or namespaced")
     parser.add_argument("--expect-teams", type=int, default=10)
     parser.add_argument("--previous", type=Path, help="stored bundle to diff rosters against")
     parser.add_argument("--expect-sha256", required=True, help="sha256 from the capture.js summary")
@@ -350,6 +351,8 @@ def main(argv: list[str] | None = None) -> int:
             user_team=args.user_team,
             expect_teams=args.expect_teams,
         )
+        if bundle["league"]["league_key"] != args.league_key.removeprefix("yahoo:"):
+            raise CaptureError("capture does not match the configured Yahoo league")
     except (CaptureError, ValueError, KeyError) as exc:
         print(f"capture rejected: {exc}", file=sys.stderr)
         return 1
