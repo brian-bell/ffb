@@ -21,6 +21,7 @@ import logging
 import math
 import os
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -40,6 +41,7 @@ _UNSUPPORTED_SLOTS = frozenset(
     {"SUPER_FLEX", "Q/W/R/T", "REC_FLEX", "IDP", "DL", "LB", "DB", "IDP_FLEX"}
 )
 _SLOT_MAP = {"FLEX": "W/R/T"}
+_NO_MATCHUP_SNAPSHOT = object()
 
 
 class SleeperLeagueError(Exception):
@@ -301,24 +303,24 @@ def starting_slots(roster_positions: list[str]) -> list[str]:
     ]
 
 
-def matchup_as_roster(matchup: Any) -> dict[str, Any]:
-    """Adapt one /matchups entry to the /rosters shape ``parse_roster`` expects.
-
-    A matchup carries the starters as they stood for that week, which is the
-    whole point: /rosters is current state and cannot answer "who did I start in
-    week 2". It has no reserve or taxi list, so those are empty — an IR player
-    that week simply appears as a bench player.
-    """
-    if not isinstance(matchup, dict):
-        raise ValueError("Sleeper matchup must be an object")
-    if "roster_id" not in matchup:
-        raise ValueError("Sleeper matchup is missing roster_id")
+def _starter_slots(
+    starters: Any, slots: list[str] | None, *, label: str, allow_empty: bool = False
+) -> dict[str, str]:
+    if starters is not None and not isinstance(starters, list):
+        raise ValueError(f"{label}.starters must be a list")
+    count = len(starters) if starters is not None else 0
+    if slots is None or (allow_empty and count == 0):
+        return {}
+    if count != len(slots):
+        raise ValueError(
+            f"{label} starters length {count} does not match {len(slots)} starting roster_positions"
+        )
+    if starters is None:
+        return {}
     return {
-        "roster_id": matchup.get("roster_id"),
-        "players": matchup.get("players") or [],
-        "starters": matchup.get("starters") or [],
-        "reserve": [],
-        "taxi": None,
+        _str(pid, "starter"): slot
+        for pid, slot in zip(starters, slots, strict=True)
+        if not _vacant_starter(pid)
     }
 
 
@@ -333,9 +335,6 @@ def parse_roster(
     if not isinstance(roster, dict):
         raise ValueError("Sleeper roster must be an object")
     roster_id = _str(roster.get("roster_id"), "roster.roster_id")
-    starters = roster.get("starters") or []
-    if not isinstance(starters, list):
-        raise ValueError("roster.starters must be a list")
     player_ids = roster.get("players") or []
     if not isinstance(player_ids, list):
         raise ValueError("roster.players must be a list")
@@ -347,34 +346,37 @@ def parse_roster(
     taxi = roster.get("taxi")
     if taxi:
         raise ValueError("Sleeper taxi players are unsupported; they would be treated as BN")
-    slots = starting_slots(roster_positions)
-    if len(starters) != len(slots):
-        raise ValueError(
-            f"roster starters length {len(starters)} does not match "
-            f"{len(slots)} starting roster_positions"
-        )
-    selected: dict[str, str] = {}
-    for pid, slot in zip(starters, slots, strict=True):
-        if _vacant_starter(pid):
-            continue
-        selected[_str(pid, "starter")] = slot
+    selected = _starter_slots(
+        roster.get("starters"), starting_slots(roster_positions), label="roster"
+    )
     reserved = {_str(pid, "reserve") for pid in reserve if not _vacant_starter(pid)}
+    return _roster_with_slots(
+        [_str(pid, "player_id") for pid in player_ids],
+        selected,
+        team_key=f"{sleeper_league_key(league_id)}.t.{roster_id}",
+        week=week,
+        players_by_id=players_by_id,
+        reserved=reserved,
+    )
+
+
+def _roster_with_slots(
+    player_ids: list[str],
+    selected: dict[str, str],
+    *,
+    team_key: str,
+    week: int,
+    players_by_id: Mapping[str, Any] | None,
+    reserved: set[str] | None = None,
+) -> dict[str, Any]:
     lookup = players_by_id or {}
-    players: list[dict[str, Any]] = []
-    for raw_id in player_ids:
-        pid = _str(raw_id, "player_id")
-        if pid in selected:
-            chosen = selected[pid]
-        elif pid in reserved:
-            chosen = "IR"
-        else:
-            chosen = "BN"
-        players.append(_parse_player(pid, lookup.get(pid), selected_position=chosen))
-    return {
-        "team_key": f"{sleeper_league_key(league_id)}.t.{roster_id}",
-        "week": int(week),
-        "players": players,
-    }
+    players = []
+    for pid in player_ids:
+        bench_slot = "IR" if reserved and pid in reserved else "BN"
+        players.append(
+            _parse_player(pid, lookup.get(pid), selected_position=selected.get(pid, bench_slot))
+        )
+    return {"team_key": team_key, "week": int(week), "players": players}
 
 
 def _parse_player(player_id: str, raw: Any, *, selected_position: str) -> dict[str, Any]:
@@ -547,7 +549,7 @@ def resolve_sleeper_roster_rows(store: Any, players: list[dict[str, Any]]) -> li
     return rows
 
 
-def matchup_player_ids(matchup: Any) -> list[str]:
+def _matchup_player_ids(matchup: dict[str, Any]) -> list[str]:
     """Player ids rostered for this matchup week, in payload order.
 
     ``/matchups/{week}.players`` is who Sleeper has already resolved onto that
@@ -557,9 +559,9 @@ def matchup_player_ids(matchup: Any) -> list[str]:
     filter: a Saturday add during week 8 is leg 8 even when the player is absent
     from that week's matchup.
     """
-    if not isinstance(matchup, dict):
-        raise ValueError("Sleeper matchup must be an object")
-    players = matchup.get("players") or []
+    players = matchup.get("players")
+    if players is None:
+        return []
     if not isinstance(players, list):
         raise ValueError("matchup.players must be a list")
     ids: list[str] = []
@@ -574,32 +576,50 @@ def matchup_player_ids(matchup: Any) -> list[str]:
     return ids
 
 
-def validate_week_matchups(
-    matchups: Any, *, roster_positions: list[str]
-) -> dict[str, dict[str, Any]]:
-    """Check a ``/matchups/{week}`` payload the way lineup will read it.
+@dataclass(frozen=True)
+class _MatchupRoster:
+    player_ids: list[str]
+    starter_slots: dict[str, str]
+    raw: dict[str, Any]
 
-    Returns the entries by roster id. Raises ``ValueError`` on any shape
-    ``roster_rows_for_week`` would refuse, so a sync can reject the payload
-    before it replaces the cached snapshot. An empty list is valid. When
-    Sleeper explicitly reports no pairings, a null lineup carries no slot data.
-    """
+
+@dataclass(frozen=True)
+class _MatchupWeek:
+    rosters: dict[str, _MatchupRoster]
+    pairs: dict[str, list[str]]
+
+
+def _read_matchup_week(matchups: Any, *, slots: list[str] | None) -> _MatchupWeek:
+    """Read roster membership and pairings without requiring a finished scoreboard."""
     if not isinstance(matchups, list):
         raise ValueError("Sleeper matchups must be a list")
-    unpaired_week = all(
-        isinstance(row, dict) and "matchup_id" in row and row["matchup_id"] is None
-        for row in matchups
-    )
-    by_roster: dict[str, dict[str, Any]] = {}
-    for i, matchup in enumerate(matchups):
-        if not isinstance(matchup, dict) or "roster_id" not in matchup:
+    rosters: dict[str, _MatchupRoster] = {}
+    pairs: dict[str, list[str]] = {}
+    for i, entry in enumerate(matchups):
+        if not isinstance(entry, dict) or "roster_id" not in entry:
             raise ValueError(f"Sleeper matchup [{i}] must be an object with roster_id")
-        by_roster[_str(matchup["roster_id"], f"matchups[{i}].roster_id")] = matchup
-        matchup_player_ids(matchup)
-        if unpaired_week and "starters" in matchup and matchup["starters"] is None:
-            continue
-        _matchup_starter_slots(matchup, roster_positions)
-    return by_roster
+        roster_id = _str(entry["roster_id"], f"matchups[{i}].roster_id")
+        if roster_id in rosters:
+            raise ValueError(f"Sleeper matchup [{i}] duplicates roster {roster_id}")
+        if "matchup_id" not in entry:
+            raise ValueError(f"Sleeper matchup [{i}] is missing matchup_id")
+        raw_id = entry["matchup_id"]
+        if raw_id is not None:
+            matchup_id = _str(raw_id, f"matchups[{i}].matchup_id")
+            pairs.setdefault(matchup_id, []).append(roster_id)
+        if "starters" not in entry:
+            raise ValueError(f"Sleeper matchup [{i}] is missing starters")
+        rosters[roster_id] = _MatchupRoster(
+            _matchup_player_ids(entry),
+            _starter_slots(entry["starters"], slots, label="matchup", allow_empty=raw_id is None),
+            entry,
+        )
+    for matchup_id, roster_ids in pairs.items():
+        if len(roster_ids) != 2:
+            raise ValueError(
+                f"Sleeper matchup_id {matchup_id} pairs {len(roster_ids)} teams; expected 2"
+            )
+    return _MatchupWeek(rosters, pairs)
 
 
 def roster_rows_for_week(
@@ -622,7 +642,8 @@ def roster_rows_for_week(
     payload, or BN. An IR/IL label on a stored row is preserved because
     matchups have no reserve list.
     """
-    by_roster = validate_week_matchups(matchups, roster_positions=roster_positions)
+    slots = starting_slots(roster_positions) if roster_positions else None
+    by_roster = _read_matchup_week(matchups, slots=slots).rosters
 
     prefix = f"{sleeper_league_key(league_id)}.t."
     grouped: dict[str, list[dict[str, Any]]] = {}
@@ -656,7 +677,6 @@ def roster_rows_for_week(
                 matchup,
                 team_key=f"{prefix}{roster_id}",
                 week=week,
-                roster_positions=roster_positions,
                 players_by_id=players_by_id,
                 store=store,
             )
@@ -666,32 +686,26 @@ def roster_rows_for_week(
 
 def _rows_on_matchup(
     team_rows: list[dict[str, Any]],
-    matchup: dict[str, Any],
+    matchup: _MatchupRoster,
     *,
     team_key: str,
     week: int,
-    roster_positions: list[str],
     players_by_id: Mapping[str, Any] | None,
     store: Any,
 ) -> list[dict[str, Any]]:
-    eligible = matchup_player_ids(matchup)
-    eligible_set = set(eligible)
-    # Validation already checked whether this week can omit starter slots.
-    starter_slots = (
-        {} if matchup.get("starters") is None else _matchup_starter_slots(matchup, roster_positions)
-    )
+    eligible_set = set(matchup.player_ids)
     kept = [row for row in team_rows if str(row.get("native_id")) in eligible_set]
     seen = {str(row.get("native_id")) for row in kept}
     missing: list[dict[str, Any]] = []
     lookup = players_by_id or {}
-    for pid in eligible:
+    for pid in matchup.player_ids:
         if pid in seen:
             continue
         missing.append(
             _parse_player(
                 pid,
                 lookup.get(pid),
-                selected_position=starter_slots.get(pid, "BN"),
+                selected_position=matchup.starter_slots.get(pid, "BN"),
             )
         )
     if not missing:
@@ -702,31 +716,6 @@ def _rows_on_matchup(
     for player in resolved:
         kept.append(_stored_roster_row(player, team_key=team_key, week=week))
     return kept
-
-
-def _matchup_starter_slots(matchup: dict[str, Any], roster_positions: list[str]) -> dict[str, str]:
-    """Map a non-vacant matchup starter id to its roster slot.
-
-    Without ``roster_positions`` the zip is unknowable; callers then treat a
-    matchup-only player as BN rather than guessing a slot.
-    """
-    starters = matchup.get("starters") or []
-    if not isinstance(starters, list):
-        raise ValueError("matchup.starters must be a list")
-    if not roster_positions:
-        return {}
-    slots = starting_slots(roster_positions)
-    if len(starters) != len(slots):
-        raise ValueError(
-            f"matchup starters length {len(starters)} does not match "
-            f"{len(slots)} starting roster_positions"
-        )
-    mapped: dict[str, str] = {}
-    for pid, slot in zip(starters, slots, strict=True):
-        if _vacant_starter(pid):
-            continue
-        mapped[_str(pid, "starter")] = slot
-    return mapped
 
 
 def _stored_roster_row(player: dict[str, Any], *, team_key: str, week: int) -> dict[str, Any]:
@@ -753,18 +742,12 @@ def actuals_from_matchups(
     season: int,
     synced_at: str,
     players_by_id: Mapping[str, Any] | None = None,
-) -> WeeklyActualsBundle:
-    """Map one week's Sleeper ``/matchups`` payload to a ``WeeklyActualsBundle``.
+) -> WeeklyActualsBundle | None:
+    """Build finished scores, or return None when there are no games to score.
 
-    Does not fetch. ``points`` on each entry is the team's league total, unless
-    ``custom_points`` is set, in which case that override is what the league
-    counted. ``players_points`` is each rostered player's score; a missing map
-    is a refusal, not a zero scoreboard. Starters zip with ``roster_positions``
-    the same way ``parse_roster`` does, so the slots line up with a sit/start
-    snapshot from that week. ``/matchups`` has no reserve list, so an IR player
-    is labeled BN. An explicit null ``matchup_id`` is a playoff bye: those
-    teams keep their player rows and are omitted from ``matchups``. A missing
-    ``matchup_id`` key is refused.
+    Roster membership and slots come from the same reader used by lineup and
+    backfill. Bye teams keep their player scores when other teams played; no
+    scoreboard is built for a week without any pairs.
     """
     if type(week) is not int or week <= 0:
         raise ValueError("week must be a positive integer")
@@ -773,53 +756,33 @@ def actuals_from_matchups(
         raise ValueError(
             f"requested season {season} does not match Sleeper league season {meta['season']}"
         )
-    if not isinstance(matchups, list) or not matchups:
-        raise ValueError("Sleeper matchups must be a nonempty list")
-    if len(matchups) != meta["num_teams"]:
+    parsed = _read_matchup_week(matchups, slots=starting_slots(meta["roster_positions"]))
+    if parsed.rosters and len(parsed.rosters) != meta["num_teams"]:
         raise ValueError(
-            f"Sleeper matchups cover {len(matchups)} rosters, league has {meta['num_teams']}"
+            f"Sleeper matchups cover {len(parsed.rosters)} rosters, league has {meta['num_teams']}"
         )
+    if not parsed.pairs:
+        return None
 
-    grouped: dict[str, list[dict[str, Any]]] = {}
-    order: list[str] = []
+    teams_by_id: dict[str, dict[str, Any]] = {}
     player_rows: list[dict[str, Any]] = []
-    seen_rosters: set[str] = set()
-    for i, entry in enumerate(matchups):
-        if not isinstance(entry, dict):
-            raise ValueError(f"Sleeper matchup [{i}] must be an object")
-        if "matchup_id" not in entry:
-            raise ValueError(f"Sleeper matchup [{i}] is missing matchup_id")
-        raw_id = entry["matchup_id"]
-        bye = raw_id is None
-        matchup_id = None
-        if not bye:
-            matchup_id = (
-                str(raw_id) if type(raw_id) is int else _str(raw_id, f"matchups[{i}].matchup_id")
-            )
-        raw_player_points = entry.get("players_points")
+    for i, (roster_id, matchup) in enumerate(parsed.rosters.items()):
+        raw_player_points = matchup.raw.get("players_points")
         if not isinstance(raw_player_points, dict):
             raise ValueError(
                 f"Sleeper matchup [{i}] has no players_points object; "
                 "refusing to invent a zero scoreboard"
             )
-        parsed = parse_roster(
-            matchup_as_roster(entry),
-            roster_positions=meta["roster_positions"],
+        team_key = f"{meta['league_key']}.t.{roster_id}"
+        teams_by_id[roster_id] = {"team_key": team_key, "points": _team_points(matchup.raw, i)}
+        roster = _roster_with_slots(
+            matchup.player_ids,
+            matchup.starter_slots,
+            team_key=team_key,
             week=week,
-            league_id=meta["league_id"],
             players_by_id=players_by_id,
         )
-        team_key = parsed["team_key"]
-        if team_key in seen_rosters:
-            raise ValueError(f"Sleeper matchup [{i}] duplicates roster {team_key}")
-        seen_rosters.add(team_key)
-        points = _team_points(entry, i)
-        if not bye:
-            if matchup_id not in grouped:
-                order.append(matchup_id)
-                grouped[matchup_id] = []
-            grouped[matchup_id].append({"team_key": team_key, "points": points})
-        for player in parsed["players"]:
+        for player in roster["players"]:
             pid = player["native_id"]
             player_rows.append(
                 {
@@ -832,14 +795,10 @@ def actuals_from_matchups(
                 }
             )
 
-    matchup_rows = []
-    for matchup_id in order:
-        teams = grouped[matchup_id]
-        if len(teams) != 2:
-            raise ValueError(
-                f"Sleeper matchup_id {matchup_id} pairs {len(teams)} teams; expected 2"
-            )
-        matchup_rows.append({"matchup_id": matchup_id, "week": week, "teams": teams})
+    matchup_rows = [
+        {"matchup_id": matchup_id, "week": week, "teams": [teams_by_id[rid] for rid in roster_ids]}
+        for matchup_id, roster_ids in parsed.pairs.items()
+    ]
 
     payload = {
         "schema_version": 2,
@@ -861,7 +820,7 @@ def actuals_from_matchups(
 
 def actuals_from_cache(
     cache: Any, *, league_id: str, season: int, week: int
-) -> WeeklyActualsBundle:
+) -> WeeklyActualsBundle | None:
     """Build a finished week's actuals from the snapshots ``fetch(week=)`` wrote.
 
     Does not fetch. A past week's matchups are cached because they do not
@@ -881,17 +840,19 @@ def actuals_from_cache(
             f"{season} week {week} is not over (Sleeper is on {nfl['season']} week "
             f"{nfl['week']}); its points are still moving"
         )
+    league = cache.read_json(league_key)
     bundle = actuals_from_matchups(
-        league=cache.read_json(league_key),
+        league=league,
         matchups=cache.read_json(matchups_key),
         week=week,
         season=season,
         synced_at=_snapshot_synced_at(cache, [matchups_key]),
         players_by_id=_cached_players(cache),
     )
-    if bundle.league["league_key"] != sleeper_league_key(league_id):
+    cached_key = sleeper_league_key(_str(league["league_id"], "league.league_id"))
+    if cached_key != sleeper_league_key(league_id):
         raise ValueError(
-            f"cached Sleeper league {bundle.league['league_key']} does not match "
+            f"cached Sleeper league {cached_key} does not match "
             f"requested league {sleeper_league_key(league_id)}"
         )
     return bundle
@@ -937,15 +898,6 @@ def _number(value: object, name: str) -> float:
     return number
 
 
-def _week_rosters(rosters: Any, matchups: Any) -> list[Any]:
-    """Current-state rosters, or one adapted roster per matchup for a past week."""
-    if matchups is None:
-        return list(rosters) if isinstance(rosters, list) else rosters
-    if not isinstance(matchups, list) or not matchups:
-        raise ValueError("Sleeper matchups must be a nonempty list")
-    return [matchup_as_roster(matchup) for matchup in matchups]
-
-
 def map_state(
     *,
     league: Any,
@@ -957,8 +909,8 @@ def map_state(
     synced_at: str,
     players_by_id: Mapping[str, Any] | None = None,
     week: int | None = None,
-    matchups: Any = None,
-) -> LeagueBundle:
+    matchups: Any = _NO_MATCHUP_SNAPSHOT,
+) -> LeagueBundle | None:
     """Pure raw responses -> the provider-neutral ``LeagueBundle`` contract.
 
     Shape, uniqueness, and season/week cross-checks belong to ``parse_bundle``;
@@ -994,6 +946,42 @@ def map_state(
             f"Sleeper taxi_slots={taxi_slots!r} is unsupported "
             "(taxi players would be treated as BN)"
         )
+    parsed_week = None
+    if matchups is not _NO_MATCHUP_SNAPSHOT:
+        parsed_week = _read_matchup_week(matchups, slots=starting_slots(meta["roster_positions"]))
+    # Current ownership is not evidence for a historical week. Replaying an
+    # empty payload must not replace any stored rosters for that week.
+    if week is not None:
+        if parsed_week is None:
+            raise ValueError("a Sleeper backfill requires a matchup snapshot")
+        if not parsed_week.rosters:
+            if meta["season"] != season:
+                raise ValueError(
+                    f"requested season {season} does not match Sleeper league season "
+                    f"{meta['season']}"
+                )
+            return None
+        weekly_rosters = [
+            _roster_with_slots(
+                matchup.player_ids,
+                matchup.starter_slots,
+                team_key=f"{meta['league_key']}.t.{roster_id}",
+                week=bundle_week,
+                players_by_id=players_by_id,
+            )
+            for roster_id, matchup in parsed_week.rosters.items()
+        ]
+    else:
+        weekly_rosters = [
+            parse_roster(
+                roster,
+                roster_positions=meta["roster_positions"],
+                week=bundle_week,
+                league_id=meta["league_id"],
+                players_by_id=players_by_id,
+            )
+            for roster in rosters
+        ]
     payload = {
         "schema_version": 2,
         "source": "sleeper",
@@ -1026,18 +1014,7 @@ def map_state(
             },
         },
         "teams": teams,
-        # A backfill reads that week's starters from /matchups; a current-week
-        # sync reads them from /rosters, which is current state only.
-        "rosters": [
-            parse_roster(
-                roster,
-                roster_positions=meta["roster_positions"],
-                week=meta["current_week"],
-                league_id=meta["league_id"],
-                players_by_id=players_by_id,
-            )
-            for roster in _week_rosters(rosters, matchups)
-        ],
+        "rosters": weekly_rosters,
     }
     return parse_bundle(payload, season=season)
 
@@ -1068,7 +1045,7 @@ class SleeperLeagueSource:
         offline: bool = False,
         players_by_id: Mapping[str, Any] | None = None,
         week: int | None = None,
-    ) -> LeagueBundle:
+    ) -> LeagueBundle | None:
         """Pull live league state, or replay the last snapshots when ``offline``.
 
         Rosters and the NFL week are current-state endpoints whose snapshot keys
@@ -1078,7 +1055,7 @@ class SleeperLeagueSource:
 
         ``week`` backfills a past week from ``/matchups``, which carries the
         starters as they stood then. /rosters cannot answer that question at
-        all, so without it a week that was never synced live is unrecoverable.
+        all. An empty historical matchup list is cached but yields no bundle.
 
         A current-week sync also caches ``/matchups/{nfl_week}`` but still
         stores ``/rosters``. That snapshot is who is rostered for the week in
@@ -1123,7 +1100,6 @@ class SleeperLeagueSource:
                 matchups_snapshot_key(self.league_id, matchup_week),
                 lambda wk=matchup_week: fetch_matchups(client, self.league_id, wk),
             )
-            matchups = None if week is None else matchup_payload
         lookup = players_by_id if players_by_id is not None else _cached_players(self.cache)
         mapped = map_state(
             league=league,
@@ -1135,18 +1111,8 @@ class SleeperLeagueSource:
             synced_at=self._synced_at(cached_keys),
             players_by_id=lookup,
             week=week,
-            matchups=matchups,
+            matchups=matchup_payload,
         )
-        if week is None:
-            # A current-week sync does not map these matchups, but lineup reads
-            # the snapshot on every run. Refuse a bad payload before it lands.
-            positions = league.get("roster_positions") if isinstance(league, dict) else None
-            if not isinstance(positions, list):
-                positions = []
-            validate_week_matchups(
-                matchup_payload,
-                roster_positions=[slot for slot in positions if isinstance(slot, str)],
-            )
         for key, data in staged.items():
             self.cache.put_json(key, data)
         return mapped

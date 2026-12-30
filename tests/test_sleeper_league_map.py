@@ -699,6 +699,16 @@ def test_week15_byes_keep_player_rows_and_omit_fake_matchups():
     assert {player["team_key"] for player in bundle.players} == paired_keys | bye_keys
 
 
+def test_playoff_bye_without_starters_keeps_player_scores():
+    """FFB-32: a bye may have no starter slots even when other teams play."""
+    matchups = _week15_matchups()
+    matchups[8]["starters"] = None
+    bundle = _map_week15(matchups)
+    assert bundle is not None
+    player = next(player for player in bundle.players if player["native_id"] == "r1-qb")
+    assert (player["selected_position"], player["points"]) == ("BN", 10.0)
+
+
 def test_integer_zero_is_a_matchup_id_not_a_bye():
     matchups = _load("matchups_week2.json")
     matchups[0]["matchup_id"] = 0
@@ -795,6 +805,7 @@ def test_week_roster_drops_a_later_add_and_keeps_a_player_still_on_the_matchup()
     matchups = [
         {
             "roster_id": 6,
+            "matchup_id": None,
             "players": ["smack", "hurt"],
             "starters": ["smack"],
         }

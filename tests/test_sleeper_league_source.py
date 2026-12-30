@@ -290,16 +290,29 @@ def test_current_week_sync_imports_unpaired_week_with_null_starters(tmp_path, mo
     assert next(row for row in rows if row["native_id"] == "slow")["selected_position"] == "RB"
 
 
-@pytest.mark.parametrize("invalid", ["short-starters", "pairing-present"])
-def test_current_week_sync_rejects_starters_when_pairing_or_length_is_invalid(tmp_path, invalid):
+@pytest.mark.parametrize("invalid", ["short-starters", "paired-without-starters"])
+def test_current_week_sync_rejects_invalid_starter_counts(tmp_path, invalid):
+    """FFB-25 and FFB-32: accepting no slots on a bye must not admit bad counts."""
     routes, matchups = _unpaired_week_routes()
     if invalid == "short-starters":
         matchups[0]["starters"] = matchups[0]["players"][:1]
         length = 1
     else:
-        matchups[1]["matchup_id"] = 1
+        for row in matchups:
+            row["matchup_id"] = 1
         length = 0
     source = _source(tmp_path, routes=routes)
     with pytest.raises(ValueError, match=rf"matchup starters length {length} does not match 10"):
+        source.fetch(2026)
+    assert source.cache.metadata(sl.matchups_snapshot_key(LEAGUE_ID, 17)) is None
+
+
+def test_current_week_sync_refuses_an_orphaned_pairing(tmp_path):
+    """FFB-32: sync must reject the malformed pair that recap already refuses."""
+    routes, matchups = _unpaired_week_routes()
+    matchups[0]["starters"] = _load("matchups_week2.json")[0]["starters"]
+    matchups[1]["matchup_id"] = 1
+    source = _source(tmp_path, routes=routes)
+    with pytest.raises(ValueError, match="pairs 1 team"):
         source.fetch(2026)
     assert source.cache.metadata(sl.matchups_snapshot_key(LEAGUE_ID, 17)) is None

@@ -264,6 +264,9 @@ def league_sync(  # noqa: B008
         else:
             console.print(f"[red]Sleeper fetch failed:[/red] {type(exc).__name__}")
         raise typer.Exit(code=1) from exc
+    if bundle is None:
+        console.print(f"No Sleeper matchup rosters for week {week}; nothing to backfill.")
+        return
     store = _open_store()
     try:
         result = store.replace_league_state(bundle)
@@ -1227,6 +1230,9 @@ def retro(
         except (OSError, ValueError) as exc:
             console.print(f"[red]Sleeper weekly actuals unavailable:[/red] {exc}")
             raise typer.Exit(code=1) from exc
+        if bundle is None:
+            console.print(f"No Sleeper games in {season} week {chosen_week}; nothing to grade.")
+            return
         _lock_actuals_snapshot(
             cache,
             actuals_snapshot_key(season, chosen_week, league_key),
