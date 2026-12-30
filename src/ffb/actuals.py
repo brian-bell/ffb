@@ -95,31 +95,23 @@ def parse_actuals(payload: object, *, season: int) -> WeeklyActualsBundle:
     if league["num_teams"] % 2 != 0:
         raise ValueError("league.num_teams must be even so matchups can pair every team")
 
-    allow_byes = data["source"] == "sleeper"
     team_keys = _validate_matchups(
         _list(data["matchups"], "matchups"),
         week=league["week"],
         num_teams=league["num_teams"],
-        allow_byes=allow_byes,
     )
     _validate_players(
         _list(data["players"], "players"),
         team_keys,
         num_teams=league["num_teams"],
-        allow_byes=allow_byes,
     )
     return WeeklyActualsBundle(data)
 
 
-def _validate_matchups(
-    matchups: list[Any], *, week: int, num_teams: int, allow_byes: bool
-) -> set[str]:
+def _validate_matchups(matchups: list[Any], *, week: int, num_teams: int) -> set[str]:
     expected = num_teams // 2
-    if allow_byes:
-        if not 1 <= len(matchups) <= expected:
-            raise ValueError(f"matchups must include 1 to {expected} pairings")
-    elif len(matchups) != expected:
-        raise ValueError(f"matchups must cover every team ({expected} pairings)")
+    if not 1 <= len(matchups) <= expected:
+        raise ValueError(f"matchups must include 1 to {expected} pairings")
     ids: set[str] = set()
     team_keys: set[str] = set()
     for i, value in enumerate(matchups):
@@ -142,14 +134,10 @@ def _validate_matchups(
                 raise ValueError("matchup team_key values must be unique nonempty strings")
             team_keys.add(team_key)
             _finite(team["points"], f"matchups[{i}].teams[{j}].points")
-    if not allow_byes and len(team_keys) != num_teams:
-        raise ValueError("matchups must cover every team exactly once")
     return team_keys
 
 
-def _validate_players(
-    players: list[Any], team_keys: set[str], *, num_teams: int, allow_byes: bool
-) -> None:
+def _validate_players(players: list[Any], team_keys: set[str], *, num_teams: int) -> None:
     ids: set[str] = set()
     player_teams: set[str] = set()
     for i, value in enumerate(players):
@@ -177,11 +165,9 @@ def _validate_players(
         if player["native_id"] in ids:
             raise ValueError("native player IDs must be unique across actuals")
         ids.add(player["native_id"])
-        if not allow_byes and player["team_key"] not in team_keys:
-            raise ValueError("player team_key must appear on the scoreboard")
         player_teams.add(player["team_key"])
         _finite(player["points"], f"players[{i}].points")
-    if allow_byes and len(team_keys | player_teams) != num_teams:
+    if len(team_keys | player_teams) != num_teams:
         raise ValueError("matchups and players must cover every team")
 
 

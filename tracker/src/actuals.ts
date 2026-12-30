@@ -160,15 +160,13 @@ function parseBundle(payload: unknown, season?: number): WeeklyActualsBundle {
     throw new Error("league.num_teams must be even so matchups can pair every team");
   }
 
-  const allowByes = data.source === "sleeper";
   const matchups = parseMatchups(
     list(data.matchups, "matchups"),
     league.week,
     league.num_teams,
-    allowByes,
   );
   const teamKeys = new Set(matchups.flatMap((matchup) => matchup.teams.map((team) => team.team_key)));
-  const players = parsePlayers(list(data.players, "players"), teamKeys, league.num_teams, allowByes);
+  const players = parsePlayers(list(data.players, "players"), teamKeys, league.num_teams);
   return {
     schema_version: ACTUALS_SCHEMA_VERSION,
     source: data.source,
@@ -206,15 +204,10 @@ function parseMatchups(
   matchups: unknown[],
   week: number,
   numTeams: number,
-  allowByes: boolean,
 ): ActualsMatchup[] {
   const expected = numTeams / 2;
-  if (allowByes) {
-    if (matchups.length < 1 || matchups.length > expected) {
-      throw new Error(`matchups must include 1 to ${expected} pairings`);
-    }
-  } else if (matchups.length !== expected) {
-    throw new Error(`matchups must cover every team (${expected} pairings)`);
+  if (matchups.length < 1 || matchups.length > expected) {
+    throw new Error(`matchups must include 1 to ${expected} pairings`);
   }
   const ids = new Set<string>();
   const teamKeys = new Set<string>();
@@ -243,7 +236,6 @@ function parsePlayers(
   players: unknown[],
   teamKeys: Set<string>,
   numTeams: number,
-  allowByes: boolean,
 ): ActualsPlayer[] {
   const ids = new Set<string>();
   const playerTeams = new Set<string>();
@@ -258,9 +250,6 @@ function parsePlayers(
     if (ids.has(nativeId)) throw new Error("native player IDs must be unique across actuals");
     ids.add(nativeId);
     const teamKey = nonemptyString(player.team_key, `players[${index}].team_key`);
-    if (!allowByes && !teamKeys.has(teamKey)) {
-      throw new Error("player team_key must appear on the scoreboard");
-    }
     playerTeams.add(teamKey);
     return {
       native_id: nativeId,
@@ -271,10 +260,8 @@ function parsePlayers(
       points: finite(player.points, `players[${index}].points`),
     };
   });
-  if (allowByes) {
-    const covered = new Set([...teamKeys, ...playerTeams]);
-    if (covered.size !== numTeams) throw new Error("matchups and players must cover every team");
-  }
+  const covered = new Set([...teamKeys, ...playerTeams]);
+  if (covered.size !== numTeams) throw new Error("matchups and players must cover every team");
   return parsed;
 }
 

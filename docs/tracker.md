@@ -156,9 +156,9 @@ Sibling of any LeagueBundle ingest route. A producer `POST`s a closed
 and stores the payload in KV as `actuals:v2:{season}:{league}:{week}`, where
 `league` is the percent-encoded namespaced key derived from the bundle
 (`source` plus `league.league_key`). `fixture` and `yahoo` share the `yahoo:`
-namespace. `source` may also be `sleeper`. A Sleeper playoff week may list
-fewer than `num_teams / 2` pairings; bye teams appear in `players` and not in
-`matchups`. Yahoo and fixture bundles still require every team to be paired.
+namespace. `source` may also be `sleeper`. A playoff week may list fewer than
+`num_teams / 2` pairings; bye teams appear in `players` and not in `matchups`.
+Matchups plus player `team_key`s must still cover every league team.
 An optional `?league=` on POST must
 match that key; omitting it still stores under the bundle's own league, except
 that a `yahoo` bundle outside the default league is refused (400) unless

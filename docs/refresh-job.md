@@ -96,10 +96,11 @@ for single-card repairs outside the scheduled flow.
 ## Wednesday Yahoo actuals capture
 
 Scrape the `WeeklyActualsBundle` for the finished week `W-1`: every team,
-including bench players, and every matchup. The fictional example has 10
-teams, up to 15 players per team, and 5 matchups. Starter points must match
-the scoreboard. Never paste next week's projections into
-actuals.
+including bench players, and the week's matchups. The fictional example has 10
+teams and up to 15 players per team; a regular week has 5 matchups, and a
+playoff bye week may have fewer pairings with unpaired teams still present in
+`players`. Starter points must match the scoreboard. Never paste next week's
+projections into actuals.
 
 Read Yahoo in the Claude in Chrome extension (`navigate` plus
 `javascript_tool`) only after the [Yahoo sign-in](#yahoo-sign-in) check.

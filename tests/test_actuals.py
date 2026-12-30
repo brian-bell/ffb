@@ -73,7 +73,7 @@ def test_actuals_rejects_duplicate_player_ids():
 def test_actuals_rejects_player_team_outside_scoreboard():
     data = _bundle()
     data["players"][0]["team_key"] = "1.l.sit.t.9"
-    with pytest.raises(ValueError, match="team_key"):
+    with pytest.raises(ValueError, match="team"):
         parse_actuals(data, season=2024)
 
 
@@ -235,11 +235,12 @@ def test_actuals_accepts_a_sleeper_bye_week_bundle():
 
 
 @pytest.mark.parametrize("source", ["yahoo", "fixture"])
-def test_actuals_rejects_yahoo_or_fixture_bundle_missing_a_pairing(source):
+def test_actuals_accepts_yahoo_or_fixture_bundle_with_unpaired_teams(source):
     data = _sleeper_bye_bundle()
     data["source"] = source
-    with pytest.raises(ValueError, match="matchups"):
-        parse_actuals(data, season=2026)
+    bundle = parse_actuals(data, season=2026)
+    assert bundle.data["source"] == source
+    assert len(bundle.matchups) == 1
 
 
 def test_actuals_rejects_sleeper_bye_week_missing_a_team():
@@ -268,5 +269,124 @@ def test_actuals_rejects_sleeper_bye_week_with_an_extra_team():
 def test_actuals_rejects_sleeper_bundle_with_zero_matchups():
     data = _sleeper_bye_bundle()
     data["matchups"] = []
+    with pytest.raises(ValueError, match="matchups"):
+        parse_actuals(data, season=2026)
+
+
+def _yahoo_week16_bundle():
+    """Ten-team Yahoo playoff week: four pairings and two unpaired bye teams."""
+    paired = [
+        ("1", "470.l.999999.t.1", "470.l.999999.t.2", 116.9, 109.3),
+        ("2", "470.l.999999.t.3", "470.l.999999.t.4", 101.2, 98.4),
+        ("3", "470.l.999999.t.5", "470.l.999999.t.6", 120.0, 88.1),
+        ("4", "470.l.999999.t.7", "470.l.999999.t.8", 95.5, 90.0),
+    ]
+    team_keys = [f"470.l.999999.t.{n}" for n in range(1, 11)]
+    return {
+        "schema_version": 2,
+        "source": "yahoo",
+        "synced_at": "2026-12-23T16:00:00Z",
+        "league": {
+            "league_id": "999999",
+            "league_key": "470.l.999999",
+            "name": "Harbor League",
+            "season": 2026,
+            "week": 16,
+            "num_teams": 10,
+        },
+        "matchups": [
+            {
+                "matchup_id": matchup_id,
+                "week": 16,
+                "teams": [
+                    {"team_key": home, "points": home_points},
+                    {"team_key": away, "points": away_points},
+                ],
+            }
+            for matchup_id, home, away, home_points, away_points in paired
+        ],
+        "players": [
+            {
+                "native_id": f"p{index}",
+                "native_player_key": f"470.p.p{index}",
+                "name": f"Player {index}",
+                "team_key": team_key,
+                "selected_position": "QB",
+                "points": 10.0,
+            }
+            for index, team_key in enumerate(team_keys, start=1)
+        ],
+    }
+
+
+def test_actuals_accepts_a_yahoo_week16_bye_bundle():
+    bundle = parse_actuals(_yahoo_week16_bundle(), season=2026)
+    paired = {team["team_key"] for matchup in bundle.matchups for team in matchup["teams"]}
+    player_teams = {row["team_key"] for row in bundle.players}
+    assert len(bundle.matchups) == 4
+    assert len(paired) == 8
+    assert player_teams == {f"470.l.999999.t.{n}" for n in range(1, 11)}
+    assert len(paired | player_teams) == 10
+
+
+def test_actuals_rejects_yahoo_bye_week_missing_a_team():
+    data = _yahoo_week16_bundle()
+    data["players"] = [row for row in data["players"] if row["team_key"] != "470.l.999999.t.10"]
+    with pytest.raises(ValueError, match="team"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_yahoo_bye_week_with_an_extra_team():
+    data = _yahoo_week16_bundle()
+    data["players"].append(
+        {
+            "native_id": "extra",
+            "native_player_key": "470.p.extra",
+            "name": "Unknown",
+            "team_key": "470.l.999999.t.99",
+            "selected_position": "BN",
+            "points": 0.0,
+        }
+    )
+    with pytest.raises(ValueError, match="team"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_yahoo_duplicate_paired_team():
+    data = _yahoo_week16_bundle()
+    data["matchups"][1]["teams"][0]["team_key"] = "470.l.999999.t.1"
+    with pytest.raises(ValueError, match="team_key"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_yahoo_bundle_with_zero_matchups():
+    data = _yahoo_week16_bundle()
+    data["matchups"] = []
+    with pytest.raises(ValueError, match="matchups"):
+        parse_actuals(data, season=2026)
+
+
+def test_actuals_rejects_yahoo_bundle_with_too_many_matchups():
+    data = _yahoo_week16_bundle()
+    data["matchups"].append(
+        {
+            "matchup_id": "5",
+            "week": 16,
+            "teams": [
+                {"team_key": "470.l.999999.t.9", "points": 80.0},
+                {"team_key": "470.l.999999.t.10", "points": 70.0},
+            ],
+        }
+    )
+    data["matchups"].append(
+        {
+            "matchup_id": "6",
+            "week": 16,
+            "teams": [
+                {"team_key": "470.l.999999.t.11", "points": 60.0},
+                {"team_key": "470.l.999999.t.12", "points": 50.0},
+            ],
+        }
+    )
     with pytest.raises(ValueError, match="matchups"):
         parse_actuals(data, season=2026)

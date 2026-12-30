@@ -239,13 +239,15 @@ Rules:
 
 - `league.week` is the week being graded (`W-1`), not the current week.
   Every `matchups[].week` equals it.
-- Exactly `num_teams / 2` matchups (five in this example), each with exactly
-  two teams, unique `matchup_id` strings, and every team key appearing once
-  across all matchups. `points` is the team's final Yahoo total.
+- Between 1 and `num_teams / 2` matchups (five in this example), each with
+  exactly two teams, unique `matchup_id` strings, and every paired team key
+  appearing at most once across all matchups. A playoff week may leave teams
+  unpaired; those teams still appear in `players`. `points` is the team's
+  final Yahoo total.
 - `players` lists every player on every roster for that week with the slot
   they occupied and their actual points (0 for players who did not play).
-  `team_key` must be one of the scoreboard team keys; `native_id` is
-  unique across the list.
+  `team_key` must be nonempty; together, matchup teams and player `team_key`s
+  must cover every league team. `native_id` is unique across the list.
 - `synced_at` uses a `T` separator and a `Z` or `+00:00` suffix. Do not use a
   space separator or `-00:00`; the actuals validator rejects both.
 - Scrape actuals only after Yahoo shows the week as final. Monday-night stat

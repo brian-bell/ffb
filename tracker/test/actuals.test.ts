@@ -100,10 +100,10 @@ describe("parseActuals", () => {
     expect(parsed.bundle.players).toHaveLength(4);
   });
 
-  it("rejects a Yahoo or fixture bundle missing a pairing", () => {
+  it("accepts a Yahoo or fixture bundle with unpaired teams", () => {
     for (const source of ["yahoo", "fixture"]) {
       const parsed = parseActuals({ ...sleeperByeBundle(), source }, { season: 2026 });
-      expect(parsed.ok).toBe(false);
+      expect(parsed.ok).toBe(true);
     }
   });
 
@@ -128,6 +128,105 @@ describe("parseActuals", () => {
     const empty = sleeperByeBundle();
     empty.matchups = [];
     expect(parseActuals(empty, { season: 2026 }).ok).toBe(false);
+  });
+
+  function yahooWeek16Bundle(): Record<string, unknown> {
+    const paired: Array<[string, string, string, number, number]> = [
+      ["1", "470.l.999999.t.1", "470.l.999999.t.2", 116.9, 109.3],
+      ["2", "470.l.999999.t.3", "470.l.999999.t.4", 101.2, 98.4],
+      ["3", "470.l.999999.t.5", "470.l.999999.t.6", 120, 88.1],
+      ["4", "470.l.999999.t.7", "470.l.999999.t.8", 95.5, 90],
+    ];
+    return {
+      schema_version: 2,
+      source: "yahoo",
+      synced_at: "2026-12-23T16:00:00Z",
+      league: {
+        league_id: "999999",
+        league_key: "470.l.999999",
+        name: "Harbor League",
+        season: 2026,
+        week: 16,
+        num_teams: 10,
+      },
+      matchups: paired.map(([matchupId, home, away, homePoints, awayPoints]) => ({
+        matchup_id: matchupId,
+        week: 16,
+        teams: [
+          { team_key: home, points: homePoints },
+          { team_key: away, points: awayPoints },
+        ],
+      })),
+      players: Array.from({ length: 10 }, (_, index) => ({
+        native_id: `p${index + 1}`,
+        native_player_key: `470.p.p${index + 1}`,
+        name: `Player ${index + 1}`,
+        team_key: `470.l.999999.t.${index + 1}`,
+        selected_position: "QB",
+        points: 10,
+      })),
+    };
+  }
+
+  it("accepts a Yahoo Week 16-style bundle with two unpaired teams", () => {
+    const parsed = parseActuals(yahooWeek16Bundle(), { season: 2026 });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.bundle.matchups).toHaveLength(4);
+    expect(parsed.bundle.players).toHaveLength(10);
+    const paired = new Set(parsed.bundle.matchups.flatMap((matchup) => matchup.teams.map((team) => team.team_key)));
+    const covered = new Set([...paired, ...parsed.bundle.players.map((row) => row.team_key)]);
+    expect(paired.size).toBe(8);
+    expect(covered.size).toBe(10);
+  });
+
+  it("rejects a Yahoo bye-week bundle that is missing a team, has an extra team, duplicates a paired team, has no matchups, or has too many matchups", () => {
+    const missing = yahooWeek16Bundle();
+    missing.players = (missing.players as Array<Record<string, unknown>>).filter(
+      (row) => row.team_key !== "470.l.999999.t.10",
+    );
+    expect(parseActuals(missing, { season: 2026 }).ok).toBe(false);
+
+    const extra = yahooWeek16Bundle();
+    (extra.players as Array<Record<string, unknown>>).push({
+      native_id: "extra",
+      native_player_key: "470.p.extra",
+      name: "Unknown",
+      team_key: "470.l.999999.t.99",
+      selected_position: "BN",
+      points: 0,
+    });
+    expect(parseActuals(extra, { season: 2026 }).ok).toBe(false);
+
+    const duplicate = yahooWeek16Bundle();
+    ((duplicate.matchups as Array<{ teams: Array<{ team_key: string }> }>)[1]!.teams[0]!).team_key =
+      "470.l.999999.t.1";
+    expect(parseActuals(duplicate, { season: 2026 }).ok).toBe(false);
+
+    const empty = yahooWeek16Bundle();
+    empty.matchups = [];
+    expect(parseActuals(empty, { season: 2026 }).ok).toBe(false);
+
+    const tooMany = yahooWeek16Bundle();
+    (tooMany.matchups as Array<Record<string, unknown>>).push(
+      {
+        matchup_id: "5",
+        week: 16,
+        teams: [
+          { team_key: "470.l.999999.t.9", points: 80 },
+          { team_key: "470.l.999999.t.10", points: 70 },
+        ],
+      },
+      {
+        matchup_id: "6",
+        week: 16,
+        teams: [
+          { team_key: "470.l.999999.t.11", points: 60 },
+          { team_key: "470.l.999999.t.12", points: 50 },
+        ],
+      },
+    );
+    expect(parseActuals(tooMany, { season: 2026 }).ok).toBe(false);
   });
 });
 
