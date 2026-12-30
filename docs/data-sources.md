@@ -584,12 +584,15 @@ Worker KV through their own league partitions.
   ```
   `GET /league/{id}/matchups/{week}` is the historical-starter and weekly-points
   source, and the roster lineup advice may use for that week. A current-week
-  `league sync` caches `/matchups/{nfl_week}` as well as `/rosters`. `/rosters`
-  is current ownership and can include an add whose move has not taken effect;
-  `matchups.players` is who is rostered for the matchup. `ffb lineup` keeps
-  only that list (and still stores `/rosters` for waivers and ROS). The
-  transaction `leg` is the week the move was filed, not the week it becomes
-  usable, so lineup does not filter on it. `actuals_from_matchups` maps the
+  `league sync` caches `/matchups/{nfl_week}` as well as `/rosters`. When every
+  matchup row has `matchup_id: null`, it accepts an explicit `starters: null`
+  as no starter-slot data; a starter list must still match the configured
+  starting slots. `/rosters` is current ownership and can include an add whose
+  move has not taken effect; `matchups.players` is who is rostered for the
+  matchup. `ffb lineup` keeps only that list (and still stores `/rosters` for
+  waivers and ROS). The transaction `leg` is the week the move was filed, not
+  the week it becomes usable, so lineup does not filter on it.
+  `actuals_from_matchups` maps the
   matchup payload to a `WeeklyActualsBundle`
   (`source: "sleeper"`). A playoff bye is an explicit `matchup_id: null`:
   those teams keep their player rows and are omitted from `matchups`. A
