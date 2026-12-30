@@ -7,9 +7,12 @@ import httpx
 import pytest
 
 from ffb import config
+from ffb.cli import app
 from ffb.snapshot import SnapshotCache
 from ffb.sources import sleeper_league as sl
 from ffb.store import Store
+
+from .cli_plain import PlainCliRunner
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sleeper"
 LEAGUE_ID = config.SLEEPER_LEAGUE_ID
@@ -243,3 +246,60 @@ def test_current_week_sync_accepts_an_empty_matchup_list(tmp_path):
     routes[f"/v1/league/{LEAGUE_ID}/matchups/2"] = []
     _source(tmp_path, routes=routes).fetch(2026)
     assert _source(tmp_path).cache.read_json(sl.matchups_snapshot_key(LEAGUE_ID, 2)) == []
+
+
+def _unpaired_week_routes():
+    # The reported week 17 response had no pairings and one null starters row.
+    # Apply that shape to the scrubbed matchups rather than storing league data.
+    routes = _routes()
+    state = routes["/v1/state/nfl"]
+    state.update(week=17, display_week=17, leg=17)
+    matchups = routes.pop(f"/v1/league/{LEAGUE_ID}/matchups/2")
+    for entry in matchups:
+        entry["matchup_id"] = None
+    matchups[0]["starters"] = None
+    routes[f"/v1/league/{LEAGUE_ID}/matchups/17"] = matchups
+    return routes, matchups
+
+
+def test_current_week_sync_imports_unpaired_week_with_null_starters(tmp_path, monkeypatch):
+    routes, matchups = _unpaired_week_routes()
+    source = _source(tmp_path, routes=routes)
+    monkeypatch.setattr(sl, "league_source_from_env", lambda cache: source)
+    db_path = str(tmp_path / "ffb.duckdb")
+
+    result = PlainCliRunner().invoke(
+        app,
+        ["league", "sync", "2026", "--league", "sleeper"],
+        env={"FFB_DB_PATH": db_path, "FFB_SNAPSHOT_DIR": str(tmp_path / "snapshots")},
+    )
+
+    assert result.exit_code == 0, result.output
+    cached = source.cache.read_json(sl.matchups_snapshot_key(LEAGUE_ID, 17))
+    assert cached == matchups
+    with Store(db_path) as store:
+        assert store.league_context(2026, config.SLEEPER_LEAGUE_KEY)["current_week"] == 17
+        roster = store.league_roster_rows(2026, week=17, league_key=config.SLEEPER_LEAGUE_KEY)
+    rows = sl.roster_rows_for_week(
+        roster,
+        cached,
+        league_id=LEAGUE_ID,
+        week=17,
+        roster_positions=_load("league.json")["roster_positions"],
+    )
+    assert next(row for row in rows if row["native_id"] == "slow")["selected_position"] == "RB"
+
+
+@pytest.mark.parametrize("invalid", ["short-starters", "pairing-present"])
+def test_current_week_sync_rejects_starters_when_pairing_or_length_is_invalid(tmp_path, invalid):
+    routes, matchups = _unpaired_week_routes()
+    if invalid == "short-starters":
+        matchups[0]["starters"] = matchups[0]["players"][:1]
+        length = 1
+    else:
+        matchups[1]["matchup_id"] = 1
+        length = 0
+    source = _source(tmp_path, routes=routes)
+    with pytest.raises(ValueError, match=rf"matchup starters length {length} does not match 10"):
+        source.fetch(2026)
+    assert source.cache.metadata(sl.matchups_snapshot_key(LEAGUE_ID, 17)) is None

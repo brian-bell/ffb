@@ -581,16 +581,23 @@ def validate_week_matchups(
 
     Returns the entries by roster id. Raises ``ValueError`` on any shape
     ``roster_rows_for_week`` would refuse, so a sync can reject the payload
-    before it replaces the cached snapshot. An empty list is valid.
+    before it replaces the cached snapshot. An empty list is valid. When
+    Sleeper explicitly reports no pairings, a null lineup carries no slot data.
     """
     if not isinstance(matchups, list):
         raise ValueError("Sleeper matchups must be a list")
+    unpaired_week = all(
+        isinstance(row, dict) and "matchup_id" in row and row["matchup_id"] is None
+        for row in matchups
+    )
     by_roster: dict[str, dict[str, Any]] = {}
     for i, matchup in enumerate(matchups):
         if not isinstance(matchup, dict) or "roster_id" not in matchup:
             raise ValueError(f"Sleeper matchup [{i}] must be an object with roster_id")
         by_roster[_str(matchup["roster_id"], f"matchups[{i}].roster_id")] = matchup
         matchup_player_ids(matchup)
+        if unpaired_week and "starters" in matchup and matchup["starters"] is None:
+            continue
         _matchup_starter_slots(matchup, roster_positions)
     return by_roster
 
@@ -669,7 +676,10 @@ def _rows_on_matchup(
 ) -> list[dict[str, Any]]:
     eligible = matchup_player_ids(matchup)
     eligible_set = set(eligible)
-    starter_slots = _matchup_starter_slots(matchup, roster_positions)
+    # Validation already checked whether this week can omit starter slots.
+    starter_slots = (
+        {} if matchup.get("starters") is None else _matchup_starter_slots(matchup, roster_positions)
+    )
     kept = [row for row in team_rows if str(row.get("native_id")) in eligible_set]
     seen = {str(row.get("native_id")) for row in kept}
     missing: list[dict[str, Any]] = []
