@@ -1,20 +1,14 @@
 #!/usr/bin/env bash
 # In-season refresh: the CLI half of the scheduled runs in docs/operations.md.
-# Yahoo scrapes and their POSTs (LeagueBundle, WeeklyActualsBundle) happen
-# outside this script; it syncs free sources and both leagues, re-posts the
-# Sleeper LeagueBundle when the tracker's copy is stale or missing, publishes
-# the command-center cards for Yahoo and Sleeper (waiver targets are
-# Sleeper-only), and prints card freshness.
-# A stale or missing Yahoo bundle skips the Yahoo league sync and cards, then
-# exits 3 after printing the Yahoo-only rerun to run once the bundle is posted.
+# Yahoo capture and POST happen before this script. It imports the Yahoo
+# league, pulls Sleeper state, and publishes both leagues' command-center cards.
 #
 # Usage: scripts/inseason-refresh.sh [--dry-run] [--week-roll] [--sunday]
 #                                    [--skip-sync] [--yahoo-only]
 #                                    [--allow-stale] [--week N]
 #   --dry-run      read-only: show week, bundle freshness, and the commands
-#   --week-roll    Wednesday: add the Sleeper W-1 backfill and retro, and the
-#                  Yahoo retro when the Worker already holds W-1 Yahoo actuals
-#   --sunday       sync projections/injuries/news only (pre-kickoff)
+#   --week-roll    Wednesday: add W-1 retro and Yahoo waivers from the posted pool
+#   --sunday       pre-kickoff: sync projections/injuries/news, add Yahoo waivers
 #   --skip-sync    skip season sync
 #   --yahoo-only   skip every Sleeper step
 #   --allow-stale  publish Yahoo cards even from a stale Yahoo bundle
@@ -24,10 +18,10 @@
 # $FFB_ENV_FILE) when present: FFB_TRACKER_URL, FFB_TRACKER_API_KEY,
 # FFB_SLEEPER_LEAGUE_ID, FFB_SLEEPER_USER_ID, FFB_YAHOO_LEAGUE_KEY (or authenticated discovery),
 # and ANTHROPIC_API_KEY or FFB_ANTHROPIC_API_KEY for the digest narrative.
-# Full CLI output goes to data/refresh-logs/<timestamp>.log; stdout carries
-# only summary lines. Exits non-zero on the first failed command, and 3 when
-# Yahoo steps were skipped for a stale bundle (make refresh reports that as
-# success; the trailing next: line is the signal).
+# Redacted CLI output goes to data/refresh-logs/<timestamp>.log; stdout carries
+# summary lines. Missing ADP alone is a warning. Exit 1 reports a hard failure
+# after independent league work finishes; exit 3 reports a stale or missing
+# Yahoo bundle with no hard failures (make refresh treats 3 as success).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,7 +38,7 @@ while [ $# -gt 0 ]; do
     --yahoo-only) yahoo_only=true ;;
     --allow-stale) allow_stale=true ;;
     --week) W="${2:?--week needs a value}"; shift ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -117,9 +111,6 @@ yahoo_stale=false
 if ! $allow_stale && ! grep -q "^bundle Yahoo: .* -> fresh\$" <<<"$freshness"; then
   yahoo_stale=true
 fi
-RERUN="make refresh ARGS=\"--skip-sync --yahoo-only --week $W\""
-leagues_run=(yahoo)
-$yahoo_only || leagues_run+=(sleeper)
 
 redact_output() {
   python3 -c '
@@ -143,22 +134,33 @@ sys.stdout.write(text)
 ' 3<<<"$leagues"
 }
 
+# The CLI reports one result per season source. Only a completed sync with
+# FFC as its sole failed source is safe to use for in-season reports.
+adp_only_failure() {
+  [ "$1" = sync ] && [ "$2" -eq 1 ] &&
+    grep -q '^ready crosswalk:' <<<"$3" &&
+    [ "$(grep -c '^failed ' <<<"$3")" -eq 1 ] &&
+    grep -q '^failed ffc:' <<<"$3"
+}
+
 # run LABEL ffb-args...: full output to the log, summary lines to stdout.
 run() {
-  local label="$1" out
+  local label="$1" out status=0
   shift
   if $dry; then echo "would run: ffb $*"; return; fi
-  echo "== $label: ffb $*" >>"$LOG"
-  local status=0
+  echo "== $label: ffb $*" >>"$LOG" || { echo "FAIL $label: could not open refresh log"; return 1; }
   out=$(uv run --quiet ffb "$@" 2>&1) || status=$?
-  out=$(redact_output <<<"$out")
+  if adp_only_failure "$label" "$status" "$out"; then
+    echo "WARN sync: ADP refresh failed; continuing without fresh ADP"
+    status=0
+  fi
+  out=$(redact_output <<<"$out") || { echo "FAIL $label: could not redact output"; return 1; }
+  printf '%s\n' "$out" >>"$LOG" || { echo "FAIL $label: could not write refresh log"; return 1; }
   if [ "$status" -ne 0 ]; then
-    printf '%s\n' "$out" >>"$LOG"
     echo "FAIL $label: ffb $*"
     printf '%s\n' "$out" | tail -n 15
-    exit 1
+    return 1
   fi
-  printf '%s\n' "$out" >>"$LOG"
   printf '%s\n' "$out" \
     | grep -E '^(ready|Synced|Published|Not published|Start |Sit |Close |Current |Stored lineup|⚠)|unmatched' \
     | cut -c1-220 | sed "s/^/  [$label] /" || true
@@ -174,63 +176,78 @@ yahoo_step() {
   fi
 }
 
-if ! $skip_sync; then
-  if $sunday; then
-    run sync season sync "$S" --week "$W" --source projections --source injuries --source news --refresh
-  else
-    run sync season sync "$S" --week "$W" --refresh
-  fi
-fi
-yahoo_step yahoo-league league sync "$S" --from-tracker
-$yahoo_only || run sleeper-league league sync "$S" --league sleeper ${sleeper_push[@]+"${sleeper_push[@]}"}
-
-if $week_roll; then
-  if ! $yahoo_only; then
-    run sleeper-backfill league sync "$S" --league sleeper --week "$PREV"
-    run sleeper-retro retro "$S" --week "$PREV" --league sleeper --from-matchups --publish
-  fi
-  if api "/api/actuals?season=$S&week=$PREV&league=$YAHOO_KEY" >/dev/null 2>&1; then
-    run yahoo-retro retro "$S" --week "$PREV" --league yahoo --publish
-  else
-    echo "  [yahoo-retro] skipped: no week $PREV Yahoo actuals on the Worker yet"
-  fi
-fi
-
-for league in "${leagues_run[@]}"; do
-  step=run
-  [ "$league" = yahoo ] && step=yahoo_step
-  $step "$league-ros" ros "$S" --league "$league" --publish
-  $step "$league-lineup" lineup "$S" --week "$W" --league "$league" --force --publish
-  $step "$league-digest" digest "$S" --league "$league" --publish
-done
-# Waiver targets need the full free-agent pool, which only Sleeper exposes
-# (Yahoo has no API access).
-$yahoo_only || run sleeper-waivers waivers "$S" --league sleeper --publish
-
-dashboards=()
-$yahoo_stale || dashboards+=("$YAHOO_KEY")
-$yahoo_only || dashboards+=("$SLEEPER_KEY")
-for key in ${dashboards[@]+"${dashboards[@]}"}; do
-  label=Yahoo
-  [ "$key" != "$SLEEPER_KEY" ] || label=Sleeper
-  view=$(api "/api/inseason?season=$S&week=$W&league=$key") || { echo "error: $label dashboard read failed" >&2; exit 1; }
-  # Hand the view over in a file: one env var or argv string is capped at
-  # 128 KiB on Linux, and large dashboards overflowed it (exit 126).
-  view_file=$(mktemp)
-  printf '%s' "$view" >"$view_file"
-  python3 - "$label" "$view_file" <<'EOF'
+dashboard() {
+  local label="$1" view
+  view=$(api "/api/inseason?season=$S&week=$W&league=$2") || return 1
+  # A large dashboard can exceed the Linux argv/env per-string limit.
+  python3 -c '
 import json, sys
-with open(sys.argv[2]) as f:
-    view = json.load(f)
-print(f"dashboard {sys.argv[1]}: actuals weeks {sorted(view.get('actuals_available', {}))}")
+view = json.load(sys.stdin)
+print("dashboard {}: actuals weeks {}".format(sys.argv[1], sorted(view.get("actuals_available", {}))))
 for kind, card in sorted((view.get("cards") or {}).items()):
     envelope = (card or {}).get("envelope") or {}
-    print(f"  {kind:7} week {envelope.get('week')}  generated {envelope.get('generated_at')}")
-EOF
-  rm -f "$view_file"
-done
+    print("  {:7} week {}  generated {}".format(kind, envelope.get("week"), envelope.get("generated_at")))
+' "$label" <<<"$view"
+}
+
+if ! $skip_sync; then
+  if $sunday; then
+    run sync season sync "$S" --week "$W" --source projections --source injuries --source news --refresh || exit 1
+  else
+    run sync season sync "$S" --week "$W" --refresh || exit 1
+  fi
+fi
+
+failed=false
+refresh_yahoo() {
+  yahoo_step yahoo-league league sync "$S" --from-tracker || { failed=true; return; }
+  if $week_roll; then
+    if $yahoo_stale || api "/api/actuals?season=$S&week=$PREV&league=$YAHOO_KEY" >/dev/null 2>&1; then
+      yahoo_step yahoo-retro retro "$S" --week "$PREV" --league yahoo --publish || failed=true
+    else
+      echo "  [yahoo-retro] skipped: no week $PREV Yahoo actuals on the Worker yet"
+    fi
+  fi
+  yahoo_step yahoo-ros ros "$S" --league yahoo --publish || failed=true
+  yahoo_step yahoo-lineup lineup "$S" --week "$W" --league yahoo --force --publish || failed=true
+  yahoo_step yahoo-digest digest "$S" --league yahoo --publish || failed=true
+  # Only these runs capture a new pool; don't republish from older pools on other days.
+  if $week_roll || $sunday; then
+    yahoo_step yahoo-waivers waivers "$S" --league yahoo --from-tracker --publish || failed=true
+  fi
+}
+
+refresh_sleeper() {
+  run sleeper-league league sync "$S" --league sleeper ${sleeper_push[@]+"${sleeper_push[@]}"} || { failed=true; return; }
+  if $week_roll; then
+    if run sleeper-backfill league sync "$S" --league sleeper --week "$PREV"; then
+      run sleeper-retro retro "$S" --week "$PREV" --league sleeper --from-matchups --publish || failed=true
+    else
+      failed=true
+    fi
+  fi
+  run sleeper-ros ros "$S" --league sleeper --publish || failed=true
+  run sleeper-lineup lineup "$S" --week "$W" --league sleeper --force --publish || failed=true
+  run sleeper-digest digest "$S" --league sleeper --publish || failed=true
+  run sleeper-waivers waivers "$S" --league sleeper --publish || failed=true
+}
+
+refresh_yahoo
+if ! $yahoo_only; then refresh_sleeper; fi
+if ! $yahoo_stale && ! dashboard Yahoo "$YAHOO_KEY"; then
+  echo "error: Yahoo dashboard read failed" >&2
+  failed=true
+fi
+if ! $yahoo_only && ! dashboard Sleeper "$SLEEPER_KEY"; then
+  echo "error: Sleeper dashboard read failed" >&2
+  failed=true
+fi
 
 if $yahoo_stale; then
-  echo "next: Yahoo bundle is STALE; run the yahoo-league-bundle skill, then: $RERUN"
-  $dry || exit 3
+  rerun="--skip-sync --yahoo-only --week $W"
+  if $week_roll; then rerun+=" --week-roll"; fi
+  if $sunday; then rerun+=" --sunday"; fi
+  echo "next: Yahoo bundle is STALE; run the yahoo-league-bundle skill, then: make refresh ARGS=\"$rerun\""
 fi
+if $failed; then exit 1; fi
+if $yahoo_stale && ! $dry; then exit 3; fi

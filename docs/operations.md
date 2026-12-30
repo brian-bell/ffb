@@ -116,93 +116,32 @@ makes rejected data current.
 
 ## In-season refresh runbook
 
-Two scheduled runs per week feed the command center, both driven by the Grok
-bot. Grok scrapes Yahoo and posts to the two existing Worker routes, then runs
-the CLI from the repository root with `FFB_TRACKER_URL` and
-`FFB_TRACKER_API_KEY` set. `S` is the season and `W` the current week. Grok
-never runs `season sync` against Yahoo; the free sources are fetched by the
-CLI. Scheduling itself lives outside this repository; the Grok bot's cadence is the
-accepted practice, with no email delivery or `reports/` archive.
+The external morning job runs about 7:00 AM ET, Wednesday through Sunday;
+Monday and Tuesday are idle. Before capture, the bot records the current
+revision and runs `git pull --ff-only` only on a clean `main`. See
+[the refresh job](refresh-job.md) for private setup, checkout rollback,
+Yahoo sign-in and capture, and exit-code handling.
 
-`make refresh` runs the CLI half of every run below for both leagues after the
-Yahoo scrapes are posted. It loads `.env` when present, reads the week from
-Sleeper, reports whether each tracker LeagueBundle is from today, runs the
-syncs and `--publish` commands, and prints each card's `generated_at`. When
-the Sleeper bundle is `STALE` or missing, its league sync adds `--push`, so
-`/api/leagues` shows today's Sleeper `synced_at` without a manual step. A
-stale or missing Yahoo bundle still needs the Yahoo scrape: the run finishes
-the season sync and every Sleeper step, skips the Yahoo league sync and Yahoo
-cards, and ends with a `next:` line naming the exact rerun. The script exits 3
-in that case; `make refresh` cannot forward that code, so it exits 0 and the
-`next:` line is the signal. After the `yahoo-league-bundle` skill posts the
-bundle, that rerun (`make refresh ARGS="--skip-sync --yahoo-only --week W"`)
-publishes only the three Yahoo cards. `--allow-stale` publishes Yahoo cards
-from the stale bundle instead. Pass `ARGS="--week-roll"` on Wednesday, `ARGS="--sunday"` before
-kickoff, or `ARGS="--dry-run"` to preview; a dry run lists skipped steps as
-`would skip:`. Redacted output lands in `data/refresh-logs/`.
-The daily Wed–Sun job that drives `make refresh`, including the Yahoo actuals
-scrape and stale-bundle handling, is documented step by step in
-[refresh-job.md](refresh-job.md).
+After the day's Yahoo posts, run one command from the repository root:
 
-**Wednesday 10:00 ET, week roll.** Mid-morning gives Yahoo slack to roll the
-week and apply Monday's stat corrections.
+| Day | Run |
+| --- | --- |
+| Wed | `make refresh ARGS="--week-roll"` |
+| Thu–Sat | `make refresh` |
+| Sun | `make refresh ARGS="--sunday"` |
 
-1. Grok posts the week `W-1` `WeeklyActualsBundle` to `POST /api/actuals`.
-2. Grok posts the week `W` `LeagueBundle` to `POST /api/league/bundle`.
-3. Grok runs, in order:
+The script owns the CLI workflow for both leagues. It keeps an isolated ADP
+failure soft, runs unaffected league work after a partial failure, and prints
+card timestamps. Wednesday rolls the retros; Wednesday and Sunday publish
+Yahoo waivers from the posted pool. Sleeper retro posts Sleeper actuals, so
+no second upload is scheduled. See the [bot prompt](grok-bot-prompt.md) for
+Yahoo capture contracts. The existing separate Sunday inactives check is not
+part of this refresh.
 
-```sh
-ffb retro S --week W-1 --publish
-ffb season sync S --week W --refresh
-ffb league sync S --from-tracker
-ffb ros S --publish
-ffb lineup S --week W --publish
-ffb digest S --publish
-```
-
-Retro runs first: it pulls actuals from the Worker and grades the locked `W-1`
-snapshot. If the actuals scrape lags, retry retro alone later. Lineup runs
-after league sync and writes the week `W` snapshot.
-
-Sleeper week roll, same window, after the Yahoo commands. It does not scrape
-Yahoo. `league sync --week` caches Sleeper `/matchups` (that fetch is live).
-`retro --from-matchups` maps the cache offline and `--publish` posts the retro
-envelope to the Sleeper slot. `retro --league sleeper` without
-`--from-matchups` instead pulls `GET /api/actuals?league=sleeper:…`, so a
-posted Sleeper bundle grades the same way Yahoo's does. Retro does not itself
-call Sleeper. With `--from-matchups`, `--publish` first POSTs the locked
-actuals bundle to `/api/actuals?league=sleeper:…`, then the retro envelope.
-
-```sh
-ffb league sync S --league sleeper --week W-1
-ffb retro S --week W-1 --league sleeper --from-matchups --publish
-```
-
-`make refresh` also publishes `ffb waivers S --league sleeper --publish` after
-the Sleeper cards on every run, so the waiver card tracks the latest rosters.
-It does not publish Yahoo waivers: Grok posts the Yahoo free-agent pool and
-runs `ffb waivers S --from-tracker --publish` itself, after the Yahoo league
-sync, on both scheduled runs.
-
-**Sunday 07:00 ET, pre-kickoff refresh.** Early enough to act before the
-9:30 AM ET international games; Friday and Saturday injury designations are
-already in.
-
-1. Grok posts the week `W` `LeagueBundle` to `POST /api/league/bundle`.
-2. Grok runs, in order:
-
-```sh
-ffb season sync S --week W --source projections --source injuries --source news --refresh
-ffb league sync S --from-tracker
-ffb lineup S --week W --force --publish
-ffb digest S --publish
-```
-
-`--force` replaces the Wednesday snapshot so retro grades the last advice that
-was actionable before kickoff. Thursday night players get Wednesday's advice;
-Sunday inactives (90 minutes before each kickoff) are an accepted gap. No Thursday, Monday, or daily
-news runs are scheduled; the 5-day and 8-day freshness limits match this
-cadence.
+When adopting this workflow, update the prepared checkout and replace the
+external bot's prompt with the revised [bot prompt](grok-bot-prompt.md) together.
+Remove any separately configured CLI steps or Sleeper actuals uploads now
+owned by the script. Keep the existing schedule and private settings.
 
 Card-by-card recovery when a badge is not green:
 
