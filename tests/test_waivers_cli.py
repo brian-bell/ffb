@@ -88,7 +88,10 @@ def test_waivers_publish_posts_the_full_report_to_the_sleeper_slot(tmp_path, mon
 
 
 def test_named_reports_and_source_status_work_without_a_default(tmp_path):
-    """Selecting a report league must also select the league for source checks."""
+    """Selecting a report league must also select the league for source checks.
+
+    FFB-32 finding 3 removes the requirement to configure a default for explicit Yahoo reads.
+    """
     from .test_lineup_cli import FIXTURE, XWALK
 
     env = _waiver_env(tmp_path)
@@ -116,8 +119,9 @@ def test_named_reports_and_source_status_work_without_a_default(tmp_path):
     for command in ("lineup", "ros", "waivers", "digest"):
         result = runner.invoke(app, [command, "2026", "--league", "sleeper"], env=env)
         assert result.exit_code == 0, (command, result.output, result.exception)
-    result = runner.invoke(app, ["ros", "2026", "--league", "yahoo:470.l.999998"], env=configured)
-    assert result.exit_code == 0, (result.output, result.exception)
+    for selection, options in (("yahoo:470.l.999998", configured), ("yahoo", env)):
+        result = runner.invoke(app, ["ros", "2026", "--league", selection], env=options)
+        assert result.exit_code == 0, (result.output, result.exception)
     for options in (env, configured):
         for command in (["rankings"], ["board", "export"]):
             result = runner.invoke(app, [*command, "2026"], env=options)
@@ -138,8 +142,7 @@ def test_named_reports_and_source_status_work_without_a_default(tmp_path):
     for selection in ("yahoo", "yahoo:470.l.999998"):
         result = runner.invoke(app, ["lineup", "2026", "--league", selection], env=env)
         assert result.exit_code == 1
-        assert "FFB_YAHOO_LEAGUE_KEY" in result.output
-        assert "yahoo:470.l.999998" in result.output
+        assert "No weekly projection sources for 2026 week 1" in result.output
     assert not cache.has("lineup/yahoo_470.l.999998/2026_week1")
     result = runner.invoke(app, ["ros", "2026", "--league", "yahoo"], env=configured)
     assert result.exit_code == 1

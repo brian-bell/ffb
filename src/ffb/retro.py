@@ -51,15 +51,11 @@ _SNAPSHOT_PLAYER_KEYS_V2 = _SNAPSHOT_PLAYER_KEYS | {"sd", "p_start"}
 
 
 def league_snapshot_segment(league_key: str | None) -> str:
-    """Path segment naming a league, or "" for the one that owned these paths.
-
-    The default league keeps its historic flat paths (``lineup/2026_week3``) so
-    existing snapshots stay readable; any other league nests under its own
-    segment. ``:`` becomes ``_`` because the key is used as a path.
-    """
-    if not league_key or league_key == config.yahoo_legacy_key():
-        return ""
-    return f"{league_key.replace(':', '_')}/"
+    """Partition local snapshots by league, using the offline example if omitted."""
+    key = league_key or config.YAHOO_LEAGUE_KEY
+    if "/" in key or "\\" in key or ":" not in key:
+        raise ValueError("invalid league key for a snapshot path")
+    return f"{key.replace(':', '_')}/"
 
 
 def lineup_snapshot_key(season: int, week: int, league_key: str | None = None) -> str:
@@ -74,7 +70,7 @@ def snapshot_stamp(generated_at: str) -> str:
 def lineup_history_key(
     season: int, week: int, generated_at: str, league_key: str | None = None
 ) -> str:
-    """One immutable copy per written sit/start snapshot; the flat key holds the latest."""
+    """One immutable copy per written sit/start snapshot, separate from the weekly copy."""
     segment = league_snapshot_segment(league_key)
     return f"lineup/history/{segment}{season}_week{week}/{snapshot_stamp(generated_at)}"
 

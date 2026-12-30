@@ -109,7 +109,10 @@ week that is not paired to the scored ledger, and a mixed-run week, and the
 report notes each skip. `ffb retro history`
 joins those ledgers to league-scoped actuals at read time and reports
 cross-week source-by-position accuracy, sit/start regret, and the hit rate of
-Questionable starts. A weekly
+Questionable starts. Local lineup, ledger, actuals, calibration, and free-agent
+snapshots use league directories, even for the default Yahoo league. The CLI
+[upgrades old flat Yahoo snapshots](operations.md#local-yahoo-snapshot-upgrade)
+from their recorded identities, independently of default league selection. A weekly
 projection refresh archives the pull it replaces under `snapshots/archive/`.
 `ffb retro --fixture` likewise refuses to
 replace differing locked actuals without `--force`; `ffb retro` joins that

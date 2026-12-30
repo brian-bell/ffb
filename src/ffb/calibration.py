@@ -115,7 +115,7 @@ _IDENTITY_POSITION: dict[str, Any] = {
 
 
 def calibration_params_key(season: int, week: int, league_key: str | None = None) -> str:
-    """Per-league path for one week's fit. The default Yahoo league stays flat."""
+    """Per-league path for one week's fit."""
     return f"calibration/{league_snapshot_segment(league_key)}{season}_week{week}"
 
 
