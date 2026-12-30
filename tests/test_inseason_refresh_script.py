@@ -21,7 +21,9 @@ def _refresh(
     leagues: list[dict],
     *args: str,
     via_make: bool = False,
-    uv_exit: int = 0,
+    fail_command: str = "",
+    failure_output: str = "",
+    yahoo_actuals: bool = False,
     inseason: dict | None = None,
     default_league: str | None = YAHOO_KEY,
     explicit_yahoo: str | None = None,
@@ -29,7 +31,7 @@ def _refresh(
 ) -> subprocess.CompletedProcess[str]:
     """Run a copy of the script (or ``make refresh``) with fake curl and uv.
 
-    The fake uv appends each ffb command line to ``uv.log`` and exits ``uv_exit``.
+    The fake uv records the command, then returns the selected CLI failure.
     """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -50,13 +52,16 @@ def _refresh(
         f'  */state/nfl) cat "{tmp_path}/state.json" ;;\n'
         f'  */api/leagues) cat "{tmp_path}/leagues.json" ;;\n'
         f'  */api/inseason\\?*) cat "{tmp_path}/inseason.json" ;;\n'
+        f"  */api/actuals\\?*) exit {0 if yahoo_actuals else 22} ;;\n"
         "  *) exit 22 ;;\n"
         "esac\n"
     )
     uv = bin_dir / "uv"
     uv.write_text(
         f'#!/usr/bin/env bash\nshift 3\necho "$*" >>"{tmp_path}/uv.log"\n'
-        f'printf "%s\\n" "$FFB_TEST_UV_OUTPUT"\nexit {uv_exit}\n'
+        'if [ "$*" = "$FFB_TEST_FAIL" ]; then\n'
+        '  printf "%s\\n" "$FFB_TEST_FAILURE_OUTPUT" >&2; exit 1\n'
+        'fi\nprintf "%s\\n" "$FFB_TEST_UV_OUTPUT"\n'
     )
     for fake in (curl, uv):
         fake.chmod(0o755)
@@ -68,7 +73,9 @@ def _refresh(
         "FFB_TRACKER_API_KEY": "sekrit",
         "FFB_SLEEPER_LEAGUE_ID": "42",
         "FFB_SLEEPER_USER_ID": "7",
-        "ANTHROPIC_API_KEY": "x",
+        "ANTHROPIC_API_KEY": "fictional-anthropic-token",
+        "FFB_TEST_FAIL": fail_command,
+        "FFB_TEST_FAILURE_OUTPUT": failure_output,
         "FFB_TEST_UV_OUTPUT": uv_output,
     }
     if explicit_yahoo is not None:
@@ -112,6 +119,21 @@ YAHOO_COMMANDS = [
     "lineup 2026 --week 4 --league yahoo --force --publish",
     "digest 2026 --league yahoo --publish",
 ]
+SLEEPER_COMMANDS = [
+    "league sync 2026 --league sleeper",
+    "ros 2026 --league sleeper --publish",
+    "lineup 2026 --week 4 --league sleeper --force --publish",
+    "digest 2026 --league sleeper --publish",
+    "waivers 2026 --league sleeper --publish",
+]
+SYNC = "season sync 2026 --week 4 --refresh"
+SUNDAY_SYNC = (
+    "season sync 2026 --week 4 --source projections --source injuries --source news --refresh"
+)
+YAHOO_WAIVERS = "waivers 2026 --league yahoo --from-tracker --publish"
+YAHOO_RETRO = "retro 2026 --week 3 --league yahoo --publish"
+SLEEPER_BACKFILL = "league sync 2026 --league sleeper --week 3"
+SLEEPER_RETRO = "retro 2026 --week 3 --league sleeper --from-matchups --publish"
 RERUN = 'make refresh ARGS="--skip-sync --yahoo-only --week 4"'
 STALE_BUNDLES = pytest.mark.parametrize(
     "stale",
@@ -177,23 +199,114 @@ def test_make_refresh_reports_a_stale_yahoo_bundle_as_handled(tmp_path):
     assert not set(YAHOO_COMMANDS) & set(_ran(tmp_path))
 
 
-def test_make_refresh_still_fails_on_a_failed_command(tmp_path):
-    leagues = [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)]
-    result = _refresh(tmp_path, leagues, via_make=True, uv_exit=1)
+@pytest.mark.parametrize(
+    "output",
+    [
+        "failed espn: upstream returned HTTP 503",
+        "failed ffc: no usable rows\nfailed crosswalk: upstream returned HTTP 503",
+        "Error: unable to open the season database",
+    ],
+)
+def test_a_non_adp_season_failure_stops_publication(tmp_path, output):
+    # FFB-32 finding 2: accept only an isolated ADP refresh failure.
+    result = _refresh(
+        tmp_path,
+        [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)],
+        via_make=True,
+        fail_command=SYNC,
+        failure_output=output,
+    )
     assert result.returncode != 0
     assert "FAIL sync" in result.stdout
+    assert _ran(tmp_path) == [SYNC]
 
 
-def test_a_fresh_yahoo_bundle_publishes_yahoo_cards(tmp_path):
-    result = _refresh(tmp_path, [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)])
-    assert result.returncode == 0, result.stderr
+def test_missing_adp_does_not_require_a_second_refresh(tmp_path):
+    # FFB-32 finding 2: retain the other refreshed data and continue in this invocation.
+    result = _refresh(
+        tmp_path,
+        [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)],
+        fail_command=SYNC,
+        failure_output=(
+            "ready crosswalk: 29701 row(s), 29701 matched\n"
+            "ready sleeper: 892 row(s), 891 matched\n"
+            "ready espn: 813 row(s), 810 matched\n"
+            "failed ffc: FFC returned no usable rows\n"
+            "ready schedule: 272 row(s), 272 matched\n"
+            "ready injuries: 422 row(s), 421 matched\n"
+            "ready news: 50 row(s), 26 matched\n"
+            "ready sleeper:week:4: 717 row(s), 712 matched\n"
+            "ready espn:week:4: 458 row(s), 457 matched"
+        ),
+    )
+    assert result.returncode == 0, result.stdout
+    assert "WARN sync: ADP refresh failed" in result.stdout
     ran = _ran(tmp_path)
-    assert set(YAHOO_COMMANDS) <= set(ran)
-    # make refresh only publishes Sleeper waivers; Yahoo needs the Grok-posted pool.
-    assert [command for command in ran if command.startswith("waivers")] == [
-        "waivers 2026 --league sleeper --publish"
-    ]
-    assert "yahoo-only" not in result.stdout
+    assert ran.count(SYNC) == 1
+    assert set(YAHOO_COMMANDS + SLEEPER_COMMANDS) <= set(ran)
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected_yahoo", "expected_sleeper", "sync"),
+    [
+        ([], YAHOO_COMMANDS, SLEEPER_COMMANDS, SYNC),
+        (
+            ["--week-roll"],
+            [YAHOO_COMMANDS[0], YAHOO_RETRO, *YAHOO_COMMANDS[1:], YAHOO_WAIVERS],
+            [SLEEPER_COMMANDS[0], SLEEPER_BACKFILL, SLEEPER_RETRO, *SLEEPER_COMMANDS[1:]],
+            SYNC,
+        ),
+        (["--sunday"], [*YAHOO_COMMANDS, YAHOO_WAIVERS], SLEEPER_COMMANDS, SUNDAY_SYNC),
+    ],
+    ids=["thu-sat", "wednesday", "sunday"],
+)
+def test_one_daily_command_runs_each_leagues_steps(
+    tmp_path, flags, expected_yahoo, expected_sleeper, sync
+):
+    # FFB-32 finding 2 and the existing Yahoo pool-capture cadence.
+    result = _refresh(
+        tmp_path, [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)], *flags, yahoo_actuals=True
+    )
+    assert result.returncode == 0, result.stdout
+    ran = _ran(tmp_path)
+    assert ran[0] == sync
+    assert [command for command in ran if command in expected_yahoo] == expected_yahoo
+    assert [command for command in ran if command in expected_sleeper] == expected_sleeper
+    assert len(ran) == 1 + len(expected_yahoo) + len(expected_sleeper)
+    assert "dashboard Yahoo" in result.stdout
+    assert "dashboard Sleeper" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("fail_command", "label", "still_runs", "blocked"),
+    [
+        (YAHOO_COMMANDS[0], "yahoo-league", SLEEPER_COMMANDS + [SLEEPER_RETRO], YAHOO_COMMANDS[1:]),
+        (
+            SLEEPER_COMMANDS[0],
+            "sleeper-league",
+            YAHOO_COMMANDS + [YAHOO_WAIVERS],
+            SLEEPER_COMMANDS[1:],
+        ),
+        (SLEEPER_BACKFILL, "sleeper-backfill", YAHOO_COMMANDS + SLEEPER_COMMANDS, [SLEEPER_RETRO]),
+        (YAHOO_WAIVERS, "yahoo-waivers", YAHOO_COMMANDS + SLEEPER_COMMANDS, []),
+    ],
+    ids=["yahoo-sync", "sleeper-sync", "sleeper-backfill", "yahoo-pool"],
+)
+def test_partial_failure_is_reported_without_blocking_independent_work(
+    tmp_path, fail_command, label, still_runs, blocked
+):
+    # FFB-32 finding 2: one league's failure must not suppress the other's cards.
+    result = _refresh(
+        tmp_path,
+        [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)],
+        "--week-roll",
+        fail_command=fail_command,
+    )
+    assert result.returncode == 1
+    assert f"FAIL {label}:" in result.stdout
+    ran = _ran(tmp_path)
+    assert set(still_runs) <= set(ran)
+    assert not set(blocked) & set(ran)
 
 
 def test_allow_stale_keeps_publishing_from_a_stale_yahoo_bundle(tmp_path):
@@ -212,7 +325,7 @@ def test_yahoo_only_rerun_touches_nothing_but_yahoo(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     ran = _ran(tmp_path)
-    assert ran == YAHOO_COMMANDS
+    assert ran == [*YAHOO_COMMANDS, YAHOO_WAIVERS]
     assert "dashboard Sleeper" not in result.stdout
     assert "dashboard Yahoo" in result.stdout
 
@@ -251,16 +364,42 @@ def test_refresh_requires_a_yahoo_default_before_running_cli_steps(tmp_path):
     assert _ran(tmp_path) == []
 
 
-def test_refresh_redacts_configured_ids_from_child_output(tmp_path):
-    """the refresh summary and log omit the configured league key."""
+@pytest.mark.parametrize("failure", [False, True])
+def test_refresh_redacts_private_values_from_child_output(tmp_path, failure):
+    # FFB-30 privacy requirements apply to errors as well as success summaries.
+    values = (YAHOO_KEY, "470.l.999999", "sekrit", "https://tracker.test")
+    output = f"Synced configured league {' '.join(values)}"
     result = _refresh(
         tmp_path,
         [_fresh(YAHOO_KEY), _fresh(SLEEPER_KEY)],
         "--skip-sync",
         "--yahoo-only",
-        uv_output=f"Synced configured league {YAHOO_KEY}",
+        uv_output=output if not failure else "",
+        fail_command=YAHOO_COMMANDS[0] if failure else "",
+        failure_output=output if failure else "",
     )
-    assert result.returncode == 0, result.stderr
-    assert "Synced configured league [redacted]" in result.stdout
+    assert result.returncode == int(failure), result.stderr
+    assert "Synced configured league [redacted] [redacted] [redacted] [redacted]" in result.stdout
     log = next((tmp_path / "data" / "refresh-logs").glob("*.log")).read_text()
-    assert YAHOO_KEY not in result.stdout + log + result.stderr
+    assert all(value not in result.stdout + log + result.stderr for value in values)
+
+
+def test_week_roll_stale_recovery_keeps_the_day_flag(tmp_path):
+    result = _refresh(tmp_path, [_fresh(SLEEPER_KEY)], "--week-roll", yahoo_actuals=True)
+    assert result.returncode == STALE_EXIT
+    assert not set([*YAHOO_COMMANDS, YAHOO_RETRO, YAHOO_WAIVERS]) & set(_ran(tmp_path))
+    assert result.stdout.rstrip().endswith(
+        'make refresh ARGS="--skip-sync --yahoo-only --week 4 --week-roll"'
+    )
+
+
+def test_hard_failure_is_not_masked_by_stale_yahoo_exit(tmp_path):
+    result = _refresh(
+        tmp_path,
+        [_fresh(SLEEPER_KEY)],
+        via_make=True,
+        fail_command=SLEEPER_COMMANDS[0],
+    )
+    assert result.returncode != 0
+    assert "FAIL sleeper-league:" in result.stdout
+    assert result.stdout.rstrip().endswith(RERUN)

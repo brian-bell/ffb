@@ -231,10 +231,11 @@ The header's oldest-source dot turns neutral for a past week.
 | Rest of season | age > 8 days | `stale` — "Built more than 8 days ago" |
 | Any | otherwise | `fresh` (`archived` for a past week) |
 
-Age thresholds follow the twice-weekly refresh cadence in the runbook
-(Wednesday and Sunday): 5 days covers the Wednesday-to-Sunday gap with slack,
-and 8 days covers one missed Wednesday `ros` run. Retro never goes stale by
-age because actuals are fixed once graded.
+The age thresholds were set for a Wednesday/Sunday cadence: 5 days covers
+the Wednesday-to-Sunday gap with slack, and 8 days covers one missed Wednesday
+`ros` run. The scheduled job now refreshes Wednesday through Sunday, with the
+same thresholds. Retro never goes stale by age because actuals are fixed once
+graded.
 
 The header strip shows `Week W`, the team name, and "Oldest source: {card},
 {age}". The lineup card additionally shows "Retro grades the {time} snapshot"

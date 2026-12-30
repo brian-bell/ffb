@@ -110,7 +110,7 @@ POST the report they just printed to the tracker, where the read-only
 `ffb league sync --league sleeper --push` posts a live Sleeper bundle to it.
 All of these need
 `FFB_TRACKER_URL` and `FFB_TRACKER_API_KEY`; see
-[docs/operations.md](docs/operations.md) for the twice-weekly runbook.
+[docs/operations.md](docs/operations.md) for the Wednesday–Sunday refresh runbook.
 
 ## Draft tracker
 
