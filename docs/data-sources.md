@@ -519,7 +519,9 @@ affirmative.
 the current roster week. `league_context.py` selects complete fixture scoring and
 roster components independently, falling back to placeholders safely.
 `actuals.py` validates a sibling closed `WeeklyActualsBundle` (scoreboard +
-player points). The Worker stores accepted payloads in KV; `sources/tracker.py`
+player points). A playoff week may omit unpaired teams from `matchups` when
+those teams still appear on player rows; matchups plus players must still
+cover `num_teams`. The Worker stores accepted payloads in KV; `sources/tracker.py`
 is the thin authed fetch (`GET /api/actuals`, configured by `FFB_TRACKER_URL`
 and `FFB_TRACKER_API_KEY`) the CLI uses when no local snapshot exists. The CLI
 snapshots accepted bundles under `snapshots/actuals/` and never writes actuals

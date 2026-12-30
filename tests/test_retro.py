@@ -947,6 +947,140 @@ def test_retro_grades_a_bye_user_team_with_no_opponent():
     assert retro["matchup"] is None
 
 
+def _yahoo_bye_week_actuals(*, user_on_bye: bool):
+    prefix = "470.l.999999"
+    user = f"{prefix}.t.1"
+    opponent = f"{prefix}.t.6"
+    bye_a = f"{prefix}.t.9"
+    bye_b = f"{prefix}.t.10"
+    if user_on_bye:
+        paired = [
+            {"team_key": bye_a, "points": 80.92},
+            {"team_key": opponent, "points": 111.6},
+        ]
+    else:
+        paired = [
+            {"team_key": user, "points": 132.88},
+            {"team_key": opponent, "points": 111.6},
+        ]
+    extra_paired = [
+        (f"{prefix}.t.2", f"{prefix}.t.3"),
+        (f"{prefix}.t.4", f"{prefix}.t.5"),
+        (f"{prefix}.t.7", f"{prefix}.t.8"),
+    ]
+    matchups = [{"matchup_id": "1", "week": 1, "teams": paired}]
+    for index, (home, away) in enumerate(extra_paired, start=2):
+        matchups.append(
+            {
+                "matchup_id": str(index),
+                "week": 1,
+                "teams": [
+                    {"team_key": home, "points": 90.0},
+                    {"team_key": away, "points": 85.0},
+                ],
+            }
+        )
+    player_teams = {
+        "55501": user,
+        "29279": user,
+        "99901": opponent,
+        "10001": bye_a,
+        "10007": bye_b,
+    }
+    extra_players = []
+    native = 20000
+    for home, away in extra_paired:
+        for team_key in (home, away):
+            extra_players.append(
+                {
+                    "native_id": str(native),
+                    "native_player_key": f"470.p.{native}",
+                    "name": f"Roster {native}",
+                    "team_key": team_key,
+                    "selected_position": "BN",
+                    "points": 1.0,
+                }
+            )
+            native += 1
+    return {
+        "schema_version": 2,
+        "source": "yahoo",
+        "synced_at": "2026-12-23T16:00:00Z",
+        "league": {
+            "league_id": "999999",
+            "league_key": prefix,
+            "name": "Harbor League",
+            "season": 2024,
+            "week": 1,
+            "num_teams": 10,
+        },
+        "matchups": matchups,
+        "players": [
+            {
+                "native_id": "55501",
+                "native_player_key": "470.p.55501",
+                "name": "Slow Back",
+                "team_key": player_teams["55501"],
+                "selected_position": "RB",
+                "points": 2.0,
+            },
+            {
+                "native_id": "29279",
+                "native_player_key": "470.p.29279",
+                "name": "Derrick Henry",
+                "team_key": player_teams["29279"],
+                "selected_position": "BN",
+                "points": 24.0,
+            },
+            {
+                "native_id": "99901",
+                "native_player_key": "470.p.99901",
+                "name": "Rival Receiver",
+                "team_key": player_teams["99901"],
+                "selected_position": "WR",
+                "points": 10.0,
+            },
+            {
+                "native_id": "10001",
+                "native_player_key": "470.p.10001",
+                "name": "Bye Back",
+                "team_key": player_teams["10001"],
+                "selected_position": "RB",
+                "points": 8.0,
+            },
+            {
+                "native_id": "10007",
+                "native_player_key": "470.p.10007",
+                "name": "Other Bye",
+                "team_key": player_teams["10007"],
+                "selected_position": "WR",
+                "points": 9.0,
+            },
+            *extra_players,
+        ],
+    }
+
+
+def test_retro_grades_a_paired_user_team_during_a_yahoo_bye_week():
+    advice = _advice()
+    advice["team_key"] = "470.l.999999.t.1"
+    retro = retro_report(advice, _yahoo_bye_week_actuals(user_on_bye=False))
+    assert retro["started_total"] == 2.0
+    assert retro["matchup"]["user_team_key"] == "470.l.999999.t.1"
+    assert retro["matchup"]["opponent_team_key"] == "470.l.999999.t.6"
+    assert retro["matchup"]["user_points"] == 132.88
+    assert retro["matchup"]["opponent_points"] == 111.6
+
+
+def test_retro_grades_a_yahoo_bye_user_team_with_no_opponent():
+    advice = _advice()
+    advice["team_key"] = "470.l.999999.t.1"
+    retro = retro_report(advice, _yahoo_bye_week_actuals(user_on_bye=True))
+    assert retro["started_total"] == 2.0
+    assert retro["recommended_total"] == 24.0
+    assert retro["matchup"] is None
+
+
 def test_private_yahoo_setting_does_not_change_snapshot_paths(monkeypatch):
     """FFB-32 finding 3: changing the default does not relocate either league."""
     for raw_key in ("470.l.999998", "461.l.999999"):
