@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import httpx
+import pytest
 
 from ffb import config
 from ffb.cli import app
@@ -409,6 +410,67 @@ def _week_over(tmp_path, week=3):
     cache = SnapshotCache(tmp_path / "snapshots")
     state = cache.read_json("sleeper/state_nfl")
     cache.put_json("sleeper/state_nfl", {**state, "week": week, "display_week": week})
+
+
+def _seed_week_without_games(tmp_path, starters):
+    env = _synced(tmp_path)
+    cache = SnapshotCache(tmp_path / "snapshots")
+    matchups = cache.read_json(f"sleeper/league_{LEAGUE_ID}_matchups_week2")
+    for row in matchups:
+        row["matchup_id"] = None
+    if starters == "null":
+        matchups[0]["starters"] = None
+    elif starters == "empty":
+        matchups[0]["starters"] = []
+    elif starters == "no rows":
+        matchups = []
+    cache.put_json(f"sleeper/league_{LEAGUE_ID}_matchups_week17", matchups)
+    _week_over(tmp_path, week=18)
+    return env, cache
+
+
+@pytest.mark.parametrize("starters", ["null", "empty", "no rows"])
+def test_week17_catch_up_without_games_succeeds_offline(tmp_path, starters):
+    """FFB-32: a finished week without games must not stop the next refresh."""
+    env, _ = _seed_week_without_games(tmp_path, starters)
+    result = runner.invoke(app, [*SYNC, "--week", "17"], env=env)
+    assert result.exit_code == 0, result.output
+    assert "week 17" in result.output
+    with Store(env["FFB_DB_PATH"]) as store:
+        rows = store.league_roster_rows(2026, week=17, league_key=config.SLEEPER_LEAGUE_KEY)
+    if starters == "no rows":
+        assert not rows
+    else:
+        by_id = {row["native_id"]: row["selected_position"] for row in rows}
+        assert by_id["3198"] == "BN"
+        assert by_id["rival-wr"] == "WR"
+
+
+@pytest.mark.parametrize("starters", ["full", "null", "no rows"])
+def test_week17_recap_without_games_does_not_lock_or_publish_scores(
+    tmp_path, monkeypatch, starters
+):
+    """FFB-32: a finished week without games has nothing to grade, even with --publish."""
+    env, cache = _seed_week_without_games(tmp_path, starters)
+    if starters == "null":
+        key = f"sleeper/league_{LEAGUE_ID}_matchups_week17"
+        matchups = cache.read_json(key)
+        for row in matchups:
+            del row["points"], row["players_points"]
+        cache.put_json(key, matchups)
+
+    def reject_request(self, request, **kwargs):
+        pytest.fail(f"Unexpected HTTP request: {request.method} {request.url}")
+
+    monkeypatch.setattr(httpx.Client, "send", reject_request)
+    result = runner.invoke(
+        app,
+        ["retro", "2026", "--week", "17", "--league", "sleeper", "--from-matchups", "--publish"],
+        env={**env, "FFB_TRACKER_URL": "https://tracker.test", "FFB_TRACKER_API_KEY": "fictional"},
+    )
+    assert result.exit_code == 0, result.output
+    assert "nothing to grade" in result.output
+    assert not cache.has(actuals_snapshot_key(2026, 17, config.SLEEPER_LEAGUE_KEY))
 
 
 def test_sleeper_retro_builds_actuals_from_cached_matchups(tmp_path):

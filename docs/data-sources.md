@@ -584,23 +584,25 @@ Worker KV through their own league partitions.
   ```
   `GET /league/{id}/matchups/{week}` is the historical-starter and weekly-points
   source, and the roster lineup advice may use for that week. A current-week
-  `league sync` caches `/matchups/{nfl_week}` as well as `/rosters`. When every
-  matchup row has `matchup_id: null`, it accepts an explicit `starters: null`
-  as no starter-slot data; a starter list must still match the configured
-  starting slots. `/rosters` is current ownership and can include an add whose
-  move has not taken effect; `matchups.players` is who is rostered for the
-  matchup. `ffb lineup` keeps only that list (and still stores `/rosters` for
+  `league sync` caches `/matchups/{nfl_week}` as well as `/rosters`. Sync,
+  lineup, backfill and recap share the matchup reader. Each non-null
+  `matchup_id` must pair exactly two distinct rosters. A null ID marks an
+  unpaired roster (such as a playoff bye) and allows `starters: null` or `[]`
+  without inventing starter slots. A nonempty starter list must still match
+  the configured starting slots. `/rosters` is current ownership and can
+  include an add whose move has not taken effect; `matchups.players` is who
+  is rostered for the matchup. `ffb lineup` keeps only that list (and stores `/rosters` for
   waivers and ROS). The transaction `leg` is the week the move was filed, not
   the week it becomes usable, so lineup does not filter on it.
-  `actuals_from_matchups` maps the
-  matchup payload to a `WeeklyActualsBundle`
-  (`source: "sleeper"`). A playoff bye is an explicit `matchup_id: null`:
-  those teams keep their player rows and are omitted from `matchups`. A
-  missing `matchup_id` key is refused. `ffb retro --league sleeper --week N --from-matchups`
-  reads the cached snapshot and does not fetch; it refuses a week that the
-  cached `state_nfl` says is still in play. A re-sync that rewrites the same
-  scores does not break the lock (`synced_at` is ignored when comparing). A live
-  pull of that week is
+  When there are games, `actuals_from_matchups` builds a `WeeklyActualsBundle`
+  (`source: "sleeper"`); bye teams keep their player scores without adding
+  a pairing. `ffb retro --league sleeper --week N --from-matchups` reads the
+  cached snapshot without fetching and refuses a week that the cached
+  `state_nfl` says is still in play. For a finished week with no pairings, it
+  exits successfully with nothing to grade and does not lock or publish scores.
+  An empty matchup list also leaves backfilled rosters untouched. A re-sync
+  that rewrites the same scores does not break the lock (`synced_at` is ignored
+  when comparing). To pull that week live, run
   `ffb league sync SEASON --league sleeper --week N`.
 - **Snapshots** — `sleeper/league_{id}_league`, `_rosters`, `_users`, plus
   `sleeper/state_nfl`. These keys carry no week, so sit/start refetches on

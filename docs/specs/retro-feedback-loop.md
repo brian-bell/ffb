@@ -109,9 +109,10 @@ can be added later. Size is a few MB per week.
 ### 2.4 Labels: no new capture
 
 Actuals already land in `snapshots/actuals/` (Yahoo via the tracker pull,
-Sleeper via `--from-matchups`). `retro` locks them before it looks for a
-lineup snapshot, so the Wednesday `--week-roll` keeps a week's labels even
-when there is no advice to grade.
+Sleeper via `--from-matchups`). When actuals exist, `retro` locks them before
+it looks for a lineup snapshot, so the Wednesday `--week-roll` keeps a week's
+labels even when there is no advice to grade. A Sleeper week without games
+has no actuals to lock.
 
 ## 3. Joining outcomes to predictions
 

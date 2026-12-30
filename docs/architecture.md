@@ -116,8 +116,9 @@ replace differing locked actuals without `--force`; `ffb retro` joins that
 advice to a closed `WeeklyActualsBundle` (fixture, `snapshots/actuals/`, a
 Sleeper `/matchups` cache via `--from-matchups`, or a one-time pull from the
 Worker's `GET /api/actuals?league=`) and never stores actuals in
-DuckDB. The retro report keeps two additive metrics: **advice**
-(`recommended_total` / `delta`) is snapshotted sit/start vs who started, and
+DuckDB. A finished Sleeper matchup snapshot without any games ends before
+locking actuals or publishing a recap. The retro report keeps two additive
+metrics: **advice** (`recommended_total` / `delta`) is snapshotted sit/start vs who started, and
 **hindsight** (`hindsight_total` / `hindsight_delta`) is the greedy actuals
 optimum from the snapshotted roster vs the started players on that roster,
 ranked on unrounded actual points rather than display tenths. `ffb digest` is a

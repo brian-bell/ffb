@@ -174,7 +174,9 @@ never reads a Yahoo blob. Live scores never belong in Git.
 
 The tracker does not import Python; `ffb retro` consumes a local snapshot,
 `--fixture`, or `--from-matchups` (Sleeper only: the cached `/matchups`
-snapshot, no network). When none of those exist, the CLI pulls
+snapshot, no network). A finished Sleeper week with no games produces no
+actuals bundle or recap to publish. When none of those inputs is specified and
+no local actuals snapshot exists, the CLI pulls
 `GET /api/actuals` with the selected league, using `FFB_TRACKER_URL` and
 `FFB_TRACKER_API_KEY`, validates the blob, and snapshots it under
 `snapshots/actuals/` before the retro runs.
