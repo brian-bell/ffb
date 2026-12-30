@@ -136,12 +136,13 @@ def _actuals(*, henry_slot="BN", henry_points=24.0, slow_slot="RB", slow_points=
 def test_snapshot_keys_are_week_scoped():
     from ffb.config import SLEEPER_LEAGUE_KEY, YAHOO_LEAGUE_KEY
 
-    assert lineup_snapshot_key(2024, 1) == "lineup/2024_week1"
-    assert lineup_snapshot_key(2026, 6, YAHOO_LEAGUE_KEY) == "lineup/2026_week6"
+    yahoo_folder = YAHOO_LEAGUE_KEY.replace(":", "_")
+    assert lineup_snapshot_key(2024, 1) == f"lineup/{yahoo_folder}/2024_week1"
+    assert lineup_snapshot_key(2026, 6, YAHOO_LEAGUE_KEY) == f"lineup/{yahoo_folder}/2026_week6"
     assert lineup_snapshot_key(2026, 6, SLEEPER_LEAGUE_KEY) == (
         "lineup/sleeper_1000000000000000042/2026_week6"
     )
-    assert actuals_snapshot_key(2026, 12) == "actuals/2026_week12"
+    assert actuals_snapshot_key(2026, 12) == f"actuals/{yahoo_folder}/2026_week12"
 
 
 def test_lineup_snapshot_is_closed_and_round_trips():
@@ -946,10 +947,13 @@ def test_retro_grades_a_bye_user_team_with_no_opponent():
     assert retro["matchup"] is None
 
 
-def test_private_yahoo_setting_selects_the_flat_legacy_snapshot_owner(monkeypatch):
-    """The same stored Yahoo key keeps its original flat paths when configured."""
-    key = "yahoo:470.l.999998"
-    assert lineup_snapshot_key(2026, 6, key) == "lineup/yahoo_470.l.999998/2026_week6"
-    monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", "470.l.999998")
-    assert lineup_snapshot_key(2026, 6, key) == "lineup/2026_week6"
-    assert actuals_snapshot_key(2026, 6, key) == "actuals/2026_week6"
+def test_private_yahoo_setting_does_not_change_snapshot_paths(monkeypatch):
+    """FFB-32 finding 3: changing the default does not relocate either league."""
+    for raw_key in ("470.l.999998", "461.l.999999"):
+        monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", raw_key)
+        assert lineup_snapshot_key(2026, 6, "yahoo:470.l.999998") == (
+            "lineup/yahoo_470.l.999998/2026_week6"
+        )
+        assert actuals_snapshot_key(2026, 6, "yahoo:470.l.999998") == (
+            "actuals/yahoo_470.l.999998/2026_week6"
+        )

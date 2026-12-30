@@ -214,8 +214,8 @@ def configured_yahoo_key() -> str | None:
     return f"yahoo:{raw}" if re.fullmatch(r"[0-9]+\.l\.[0-9]+", raw) else None
 
 
-def yahoo_legacy_key() -> str:
-    """The private owner of flat snapshots, or the offline example partition."""
+def default_yahoo_key() -> str:
+    """The configured Yahoo league, or the offline example when running without one."""
     return configured_yahoo_key() or YAHOO_LEAGUE_KEY
 
 

@@ -17,7 +17,30 @@ runner = PlainCliRunner()
 STAMP = "2026-10-10T11:00:00Z"
 
 
-def test_backtest_reads_flat_yahoo_and_nested_sleeper_without_writing(tmp_path):
+def test_yahoo_recap_survives_the_next_seasons_default_key(tmp_path, monkeypatch):
+    """FFB-32 finding 3: history belongs to the recorded league, not the current default."""
+    cache = SnapshotCache(tmp_path / "snapshots")
+    original = config.YAHOO_LEAGUE_KEY
+    next_season = "yahoo:461.l.999999"
+    monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", original)
+    _write_week(cache, original, "yahoo", original.split(":")[1], 3, 13.0, flat=True)
+    _write_kickoffs(cache, [3])
+    command = ["retro", "history", "2026", "--league"]
+
+    before_rollover = runner.invoke(app, [*command, original], env=_env(tmp_path))
+    assert before_rollover.exit_code == 0, before_rollover.output
+    assert "No joined projections" not in before_rollover.output
+
+    monkeypatch.setenv("FFB_YAHOO_LEAGUE_KEY", next_season)
+    after_rollover = runner.invoke(app, [*command, original], env=_env(tmp_path))
+    wrong_league = runner.invoke(app, [*command, next_season], env=_env(tmp_path))
+    assert after_rollover.exit_code == 0, after_rollover.output
+    assert after_rollover.output == before_rollover.output
+    assert wrong_league.exit_code == 1
+    assert "No prediction ledgers" in wrong_league.output
+
+
+def test_backtest_reads_yahoo_and_sleeper_without_writing(tmp_path):
     cache = SnapshotCache(tmp_path / "snapshots")
     for week, actual in ((1, 10.0), (3, 10.0), (4, 80.0)):
         _write_week(cache, config.YAHOO_LEAGUE_KEY, "yahoo", "470.l.999999", week, actual)
@@ -30,10 +53,6 @@ def test_backtest_reads_flat_yahoo_and_nested_sleeper_without_writing(tmp_path):
             actual,
         )
     _write_kickoffs(cache, [1, 3, 4])
-    yahoo_key = prediction_ledger_key(2026, 3, STAMP, config.YAHOO_LEAGUE_KEY)
-    sleeper_key = prediction_ledger_key(2026, 3, STAMP, config.SLEEPER_LEAGUE_KEY)
-    assert yahoo_key == f"predlog/2026_week3/{STAMP.replace(':', '-')}"
-    assert sleeper_key.startswith("predlog/sleeper_1000000000000000042/2026_week3/")
     before = _files(tmp_path)
     env = _env(tmp_path)
 
@@ -41,6 +60,9 @@ def test_backtest_reads_flat_yahoo_and_nested_sleeper_without_writing(tmp_path):
 
     assert pooled.exit_code == 0, pooled.output
     assert _files(tmp_path) == before
+    yahoo_folder = config.YAHOO_LEAGUE_KEY.replace(":", "_")
+    stamp = STAMP.replace(":", "-")
+    assert f"predlog/{yahoo_folder}/2026_week3/{stamp}.json" in before
     assert "GATE FAIL" in pooled.output
     assert "fewer than 6 backtest weeks" in pooled.output
     assert config.YAHOO_LEAGUE_KEY in pooled.output
@@ -320,10 +342,12 @@ def _roster_player(native_id, team, points):
     }
 
 
-def _write_week(cache, league_key, source, raw_league_key, week, actual):
+def _write_week(cache, league_key, source, raw_league_key, week, actual, *, flat=False):
     native_id = f"{source}-{week}"
+    team = f"{raw_league_key}.t.1"
+    opponent = f"{raw_league_key}.t.2"
     player = {
-        "team_key": "t.1",
+        "team_key": team,
         "native_id": native_id,
         "native_player_key": f"p.{native_id}",
         "player_key": f"mfl:{native_id}",
@@ -338,13 +362,16 @@ def _write_week(cache, league_key, source, raw_league_key, week, actual):
         "n": 1,
         "source_points": {"sleeper": 10.0, "espn": 10.0},
     }
+    stamp = STAMP.replace(":", "-")
     cache.put_json(
-        prediction_ledger_key(2026, week, STAMP, league_key),
+        f"predlog/2026_week{week}/{stamp}"
+        if flat
+        else prediction_ledger_key(2026, week, STAMP, league_key),
         build_prediction_ledger(
             season=2026,
             week=week,
             league_key=league_key,
-            user_team_key="t.1",
+            user_team_key=team,
             generated_at=STAMP,
             scoring_weights={"rec": 1.0},
             projection_sources={},
@@ -353,7 +380,7 @@ def _write_week(cache, league_key, source, raw_league_key, week, actual):
         mode=0o600,
     )
     cache.put_json(
-        actuals_snapshot_key(2026, week, league_key),
+        f"actuals/2026_week{week}" if flat else actuals_snapshot_key(2026, week, league_key),
         {
             "schema_version": 2,
             "source": source,
@@ -371,8 +398,8 @@ def _write_week(cache, league_key, source, raw_league_key, week, actual):
                     "matchup_id": "1",
                     "week": week,
                     "teams": [
-                        {"team_key": "t.1", "points": actual},
-                        {"team_key": "t.2", "points": 0.0},
+                        {"team_key": team, "points": actual},
+                        {"team_key": opponent, "points": 0.0},
                     ],
                 }
             ],
@@ -381,7 +408,7 @@ def _write_week(cache, league_key, source, raw_league_key, week, actual):
                     "native_id": native_id,
                     "native_player_key": f"p.{native_id}",
                     "name": native_id,
-                    "team_key": "t.1",
+                    "team_key": team,
                     "selected_position": "RB",
                     "points": actual,
                 }
@@ -397,12 +424,14 @@ def _write_week(cache, league_key, source, raw_league_key, week, actual):
         "points": 10.0,
     }
     cache.put_json(
-        lineup_history_key(2026, week, STAMP, league_key),
+        f"lineup/history/2026_week{week}/{stamp}"
+        if flat
+        else lineup_history_key(2026, week, STAMP, league_key),
         build_lineup_snapshot(
             season=2026,
             week=week,
             generated_at=STAMP,
-            team_key="t.1",
+            team_key=team,
             team_name="Alex",
             roster_slots={"RB": 1, "BN": 1},
             players=[

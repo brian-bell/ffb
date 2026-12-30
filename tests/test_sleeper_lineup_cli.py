@@ -287,7 +287,6 @@ def test_sleeper_lineup_snapshots_under_its_own_league_not_yahoos(tmp_path):
     assert snapshot["model"] in ("raw", "calibrated")
     assert "sd" in snapshot["players"][0]
     assert "p_start" in snapshot["players"][0]
-    # The configured Yahoo league's flat path stays untouched.
     assert not cache.has(lineup_snapshot_key(2026, 2))
 
 

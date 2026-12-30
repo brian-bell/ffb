@@ -65,8 +65,12 @@ def _fit(facts, *, week=2, league=YAHOO, season=2026):
     return fit_calibration(facts, season=season, week=week, league_key=league)
 
 
-def test_params_path_is_flat_for_yahoo_and_nested_for_sleeper():
-    assert calibration_params_key(2026, 6, YAHOO) == "calibration/2026_week6"
+def test_params_paths_are_partitioned_by_league():
+    """FFB-32 finding 3: both providers' calibration fits have their own directory."""
+    assert (
+        calibration_params_key(2026, 6, YAHOO)
+        == f"calibration/{YAHOO.replace(':', '_')}/2026_week6"
+    )
     assert (
         calibration_params_key(2026, 6, SLEEPER)
         == "calibration/sleeper_1000000000000000042/2026_week6"

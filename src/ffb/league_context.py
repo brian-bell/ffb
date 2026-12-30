@@ -23,7 +23,7 @@ class LeagueContext:
     scoring_provenance: str
     scoring_complete: bool
     roster_complete: bool
-    league_key: str = field(default_factory=config.yahoo_legacy_key)
+    league_key: str = field(default_factory=config.default_yahoo_key)
     #: Provider stat names this league scores that the pipeline does not model.
     unmodeled_scoring: tuple[str, ...] = ()
 
@@ -67,10 +67,10 @@ def load_league_context(store: Any, season: int, league_key: str | None = None) 
             config.LEAGUE_SCORING,
             config.LEAGUE_ROSTER_SLOTS,
             config.LEAGUE_NUM_TEAMS,
-            f"configured-{config.yahoo_legacy_key()}",
+            f"configured-{config.default_yahoo_key()}",
             False,
             False,
-            config.yahoo_legacy_key(),
+            config.default_yahoo_key(),
             (),
         )
 
@@ -99,7 +99,7 @@ def load_league_context(store: Any, season: int, league_key: str | None = None) 
         provenance = f"partial-{league_key}"
     elif may_use_configured:
         scoring = config.LEAGUE_SCORING
-        provenance = f"configured-{config.yahoo_legacy_key()}"
+        provenance = f"configured-{config.default_yahoo_key()}"
     else:
         raise LeagueSettingsUnavailable(
             f"league {league_key} has no usable scoring rules; refusing to score it "

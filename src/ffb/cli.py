@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -100,6 +99,7 @@ from ffb.sources.tracker import (
     publish_league_bundle,
 )
 from ffb.store import LeagueSelectionUnavailable, SchemaMismatchError, Store
+from ffb.yahoo_snapshot_migration import migrate_flat_yahoo_snapshots
 
 app = typer.Typer(help="Fantasy football pipeline (walking skeleton).", no_args_is_help=True)
 league_app = typer.Typer(help="Sync and inspect stored league state.", no_args_is_help=True)
@@ -563,7 +563,7 @@ def _select_league(
     required: bool = True,
     accepts_league: bool = True,
 ) -> str | None:
-    """Resolve a stored key without guessing which league owns flat snapshots.
+    """Resolve the report's stored league independently of snapshot layout.
 
     With required=False, a report that needs no roster can run before any league
     is synced. An explicit --league must still match rather than falling back.
@@ -619,19 +619,14 @@ def _select_league(
                     )
                 raise typer.Exit(code=1)
             selected = matches[0]
-    if (
-        selected
-        and selected != config.YAHOO_LEAGUE_KEY
-        and re.fullmatch(r"yahoo:[0-9]+\.l\.[0-9]+", selected)
-        and config.configured_yahoo_key() is None
-    ):
-        store.close()
-        console.print(
-            f"[red]Set FFB_YAHOO_LEAGUE_KEY to {selected}, the Yahoo league stored "
-            f"for {season}, then run this again.[/red]"
-        )
-        raise typer.Exit(code=1)
     return selected
+
+
+def _league_snapshot_cache() -> SnapshotCache:
+    root = paths.snapshot_dir()
+    for note in migrate_flat_yahoo_snapshots(root):
+        console.print(f"[yellow]Yahoo snapshot migration left files untouched: {note}.[/yellow]")
+    return SnapshotCache(root)
 
 
 @app.command()
@@ -729,7 +724,7 @@ def lineup(
             f"Run: ffb season sync {season}[/yellow]"
         )
     league_players = attach_injuries(attach_weekly_points(league_roster_rows, consensus), injuries)
-    cache = SnapshotCache(paths.snapshot_dir())
+    cache = _league_snapshot_cache()
     generated_at = snapshot_now()
     advice_key = lineup_snapshot_key(season, chosen_week, league_key)
     exists = cache.has(advice_key)
@@ -975,14 +970,14 @@ def _prior_scoring_by_league(store: Store | None = None) -> dict[str, config.Sco
     try:
         scoring: dict[str, config.ScoringConfig] = {}
         for year in (config.DEFAULT_SEASON, 2025, 2024):
-            if store.league_context(year, config.yahoo_legacy_key()) is None:
+            if store.league_context(year, config.default_yahoo_key()) is None:
                 continue
-            context = load_league_context(store, year, config.yahoo_legacy_key())
-            if context.league_key == config.yahoo_legacy_key():
-                scoring[config.yahoo_legacy_key()] = context.scoring
+            context = load_league_context(store, year, config.default_yahoo_key())
+            if context.league_key == config.default_yahoo_key():
+                scoring[config.default_yahoo_key()] = context.scoring
                 break
-        if config.yahoo_legacy_key() not in scoring:
-            scoring[config.yahoo_legacy_key()] = config.LEAGUE_SCORING
+        if config.default_yahoo_key() not in scoring:
+            scoring[config.default_yahoo_key()] = config.LEAGUE_SCORING
         sleeper_key = config.configured_sleeper_key()
         for year in (config.DEFAULT_SEASON, 2025, 2024):
             keys = [key for key in store.league_keys(year) if key.startswith("sleeper:")]
@@ -1008,7 +1003,7 @@ def _existing_prior_scoring() -> dict[str, config.ScoringConfig]:
     read-only: a missing file stays missing and a stale one is left as is.
     Both fall back to the configured Yahoo weights.
     """
-    fallback = {config.yahoo_legacy_key(): config.LEAGUE_SCORING}
+    fallback = {config.default_yahoo_key(): config.LEAGUE_SCORING}
     path = paths.db_path()
     if not path.exists():
         console.print(
@@ -1039,7 +1034,7 @@ def _prior_grade_league(league: str | None) -> str:
             raise typer.BadParameter("set FFB_SLEEPER_LEAGUE_ID or pass a full Sleeper league key")
         return key
     if token == "yahoo":
-        return config.yahoo_legacy_key()
+        return config.default_yahoo_key()
     if ":" in token:
         return token
     raise typer.BadParameter("league must be yahoo, sleeper, or a full league key")
@@ -1096,17 +1091,13 @@ def _read_optional_actuals(cache: SnapshotCache, season: int, week: int, league_
         return None
 
 
-def _ledger_for_snapshot(cache: SnapshotCache, advice: dict, league_key: str | None):
+def _ledger_for_snapshot(cache: SnapshotCache, advice: dict, league_key: str):
     """Ledger from the same lineup run as the advice snapshot, else the latest earlier one."""
     ledgers = [
         ledger
         for ledger in _read_ledgers(cache, advice["season"], league_key)
         if ledger["week"] == advice["week"]
     ]
-    if league_key is None:
-        ledgers = [
-            ledger for ledger in ledgers if league_snapshot_segment(ledger["league_key"]) == ""
-        ]
     exact = [ledger for ledger in ledgers if ledger["generated_at"] == advice["generated_at"]]
     if exact:
         return exact[-1]
@@ -1177,12 +1168,14 @@ def retro(
     if stored_context is not None:
         stored_week = stored_context["current_week"]
     store.close()
-    cache = SnapshotCache(paths.snapshot_dir())
+    cache = _league_snapshot_cache()
+    local_league = league_key
     bundle = None
     if fixture is not None:
         try:
             bundle = parse_actuals(json.loads(fixture.read_text()), season=season)
-        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            fixture_league = _actuals_league(bundle)
+        except (OSError, ValueError) as exc:
             console.print(f"[red]Invalid weekly actuals fixture:[/red] {exc}")
             raise typer.Exit(code=2) from exc
         chosen_week = week if week is not None else bundle.league["week"]
@@ -1192,18 +1185,16 @@ def retro(
                 f"week {chosen_week}.[/red]"
             )
             raise typer.Exit(code=1)
-        fixture_league = config.namespaced_league_key(
-            bundle.data["source"], bundle.league["league_key"]
-        )
         if league_key is not None and fixture_league != league_key:
             console.print(
                 f"[red]Actuals fixture league {fixture_league} does not match the selected "
                 f"league {league_key}.[/red]"
             )
             raise typer.Exit(code=1)
+        local_league = fixture_league
         _lock_actuals_snapshot(
             cache,
-            actuals_snapshot_key(season, chosen_week, league_key),
+            actuals_snapshot_key(season, chosen_week, local_league),
             bundle,
             force=force,
             season=season,
@@ -1252,19 +1243,17 @@ def retro(
                 )
                 raise typer.Exit(code=1)
             chosen_week = stored_week
-        key = actuals_snapshot_key(season, chosen_week, league_key)
-        if cache.has(key):
-            try:
-                bundle = parse_actuals(cache.read_json(key), season=season)
-            except ValueError as exc:
-                console.print(f"[red]Stored weekly actuals are invalid:[/red] {exc}")
-                raise typer.Exit(code=1) from exc
-        else:
+        if local_league is None:
+            local_league = _local_yahoo_actuals_league(cache, season, chosen_week)
+        if local_league is not None:
+            bundle = _read_week_actuals(cache, season, chosen_week, local_league)
+        if bundle is None:
             bundle = _pull_actuals_from_tracker(
                 cache, season=season, week=chosen_week, league_key=league_key
             )
+        local_league = _actuals_league(bundle)
 
-    advice_key = lineup_snapshot_key(season, chosen_week, league_key)
+    advice_key = lineup_snapshot_key(season, chosen_week, local_league)
     if not cache.has(advice_key):
         console.print(
             f"[red]No sit/start snapshot for {season} week {chosen_week}. "
@@ -1279,7 +1268,7 @@ def retro(
 
     try:
         report = retro_report(advice, bundle)
-        shadow = shadow_report(advice, bundle, _ledger_for_snapshot(cache, advice, league_key))
+        shadow = shadow_report(advice, bundle, _ledger_for_snapshot(cache, advice, local_league))
     except ValueError as exc:
         console.print(f"[red]Weekly actuals do not match the sit/start snapshot:[/red] {exc}")
         raise typer.Exit(code=1) from exc
@@ -1420,7 +1409,7 @@ def calibrate_waivers(
 def _calibrate_backtest_report(season: int, league: str | None) -> dict:
     """Load every league's ledgers unless ``--league`` selects the per-league variant."""
     selected = None if league is None else _history_league_filter(season, league)
-    cache = SnapshotCache(paths.snapshot_dir())
+    cache = _league_snapshot_cache()
     ledgers = _read_ledgers(cache, season, selected)
     facts: list[dict] = []
     roster_slots: dict[tuple[str, int], dict[str, int]] = {}
@@ -1561,7 +1550,7 @@ def _maybe(value: object) -> str:
 def _retro_history_report(season: int, league: str | None) -> dict:
     """Load league-scoped ledgers and actuals, then score each week's roster run."""
     selected = _history_league_filter(season, league)
-    cache = SnapshotCache(paths.snapshot_dir())
+    cache = _league_snapshot_cache()
     ledgers = _read_ledgers(cache, season, selected)
     if not ledgers:
         which = selected or "every stored league"
@@ -1626,11 +1615,13 @@ def _read_ledgers(cache: SnapshotCache, season: int, selected: str | None) -> li
     if not root.is_dir():
         return []
     ledgers = []
-    for path in sorted(root.rglob("*.json")):
+    for path in sorted(root.glob("*/*/*.json")):
         key = path.relative_to(cache.root).with_suffix("").as_posix()
         try:
             ledger = parse_prediction_ledger(cache.read_json(key))
-        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            if path.parent.parent.name + "/" != league_snapshot_segment(ledger["league_key"]):
+                raise ValueError("prediction ledger does not match its league directory")
+        except (OSError, ValueError) as exc:
             console.print(f"[yellow]Skipping prediction ledger {key}:[/yellow] {exc}")
             continue
         if ledger["season"] != season or not _league_selected(ledger["league_key"], selected):
@@ -1639,12 +1630,37 @@ def _read_ledgers(cache: SnapshotCache, season: int, selected: str | None) -> li
     return ledgers
 
 
+def _actuals_league(bundle) -> str:
+    league = config.namespaced_league_key(bundle.data["source"], bundle.league["league_key"])
+    league_snapshot_segment(league)
+    return league
+
+
+def _parse_partitioned_actuals(payload: object, season: int, week: int, league_key: str | None):
+    bundle = parse_actuals(payload, season=season)
+    owner = _actuals_league(bundle)
+    if bundle.league["week"] != week or (league_key is not None and owner != league_key):
+        raise ValueError("actuals do not match the requested league and week")
+    return bundle
+
+
+def _local_yahoo_actuals_league(cache: SnapshotCache, season: int, week: int) -> str | None:
+    """A snapshot-only recap can use the sole local Yahoo scoreboard for its week."""
+    candidates = list((cache.root / "actuals").glob(f"yahoo_*/{season}_week{week}.json"))
+    if len(candidates) > 1:
+        console.print(
+            "[red]Several Yahoo actuals snapshots for this week. Pass --fixture PATH.[/red]"
+        )
+        raise typer.Exit(code=1)
+    return candidates[0].parent.name.replace("_", ":", 1) if candidates else None
+
+
 def _read_week_actuals(cache: SnapshotCache, season: int, week: int, league_key: str):
     key = actuals_snapshot_key(season, week, league_key)
     if not cache.has(key):
         return None
     try:
-        return parse_actuals(cache.read_json(key), season=season)
+        return _parse_partitioned_actuals(cache.read_json(key), season, week, league_key)
     except ValueError as exc:
         console.print(f"[red]Stored weekly actuals are invalid:[/red] {exc}")
         raise typer.Exit(code=1) from exc
@@ -1674,18 +1690,15 @@ def _read_lineup_history(
 
 
 def _lineup_league_key(key: str) -> str | None:
-    """League named by a lineup snapshot path, including the flat Yahoo default."""
+    """League named by a partitioned weekly or versioned lineup path."""
     parts = key.split("/")
-    if not parts or parts[0] != "lineup":
+    if parts[:2] == ["lineup", "history"] and len(parts) == 5:
+        segment = parts[2]
+    elif parts[0] == "lineup" and len(parts) == 3 and parts[1] != "history":
+        segment = parts[1]
+    else:
         return None
-    rest = parts[1:]
-    if rest and rest[0] == "history":
-        rest = rest[1:]
-    if not rest:
-        return None
-    if rest[0].split("_week", 1)[0].isdigit():
-        return config.yahoo_legacy_key()
-    return rest[0].replace("_", ":", 1)
+    return segment.replace("_", ":", 1)
 
 
 def _roster_advice(advices: list[dict], runs: list[dict]) -> dict | None:
@@ -1876,7 +1889,7 @@ def _load_free_agents(
     ``--publish`` a pool too old to publish is refused before it can replace the
     snapshot; a local run only warns.
     """
-    cache = SnapshotCache(paths.snapshot_dir())
+    cache = _league_snapshot_cache()
     key = free_agents_snapshot_key(season, league_key)
     if fixture is not None:
         try:
@@ -1980,11 +1993,13 @@ def _pull_actuals_from_tracker(
         )
         raise typer.Exit(code=1)
     try:
-        bundle = parse_actuals(payload, season=season)
+        bundle = _parse_partitioned_actuals(payload, season, week, league_key)
     except ValueError as exc:
         console.print(f"[red]Tracker returned invalid weekly actuals:[/red] {exc}")
         raise typer.Exit(code=1) from exc
-    cache.put_json(actuals_snapshot_key(season, week, league_key), bundle.data, mode=0o600)
+    cache.put_json(
+        actuals_snapshot_key(season, week, _actuals_league(bundle)), bundle.data, mode=0o600
+    )
     console.print(f"[dim]Pulled week {week} actuals from the tracker and snapshotted them.[/dim]")
     return bundle
 

@@ -25,13 +25,12 @@ in the environment before running the CLI directly. Load a shell env file with
 `set -a; . "./.env"; set +a` only if you trust its contents.
 
 - Set `FFB_TRACKER_URL` and `FFB_TRACKER_API_KEY` for authenticated tracker calls.
-- Set `FFB_YAHOO_LEAGUE_KEY` to the existing Yahoo key, raw or `yahoo:`-prefixed.
-  The CLI requires it when selecting a real Yahoo league, even when only one
-  is stored or when you pass `--league`. This preserves existing Yahoo snapshot
-  paths. When several leagues are stored, commands without `--league` select
-  the configured Yahoo league or stop if it is not found. A tracker import
-  can read the Worker's authenticated default; refresh discovers it through
-  `/api/leagues`.
+- Set `FFB_YAHOO_LEAGUE_KEY` to select the default Yahoo league, raw or
+  `yahoo:`-prefixed. When several leagues are stored, commands without `--league`
+  select the configured Yahoo league or stop if it is not found. You can select
+  an older league with its full key via `--league`, without changing the default.
+  A tracker import can read the Worker's authenticated default; refresh discovers
+  it through `/api/leagues`.
 - Set `FFB_YAHOO_LEAGUE_URL` and `FFB_YAHOO_TEAM_NAME` for browser capture.
   Set `FFB_SLEEPER_LEAGUE_ID` and `FFB_SLEEPER_USER_ID` for the existing Sleeper
   league and user. The aliases do not require publishing the identifiers.
@@ -44,6 +43,26 @@ an authenticated directory request lists the expected leagues, that an omitted
 `league` reads the expected bundle and legacy report/actuals, and that a private
 replay can be opened in the operator's browser without sending draft writes.
 These are operator checks, not steps the offline test suite performs.
+
+## Local Yahoo snapshot upgrade
+
+The first lineup, retro (weekly or history), calibration backtest, or Yahoo
+waiver command that opens the league snapshot cache moves old flat files to
+league folders. This covers weekly lineup and actuals, lineup history,
+prediction ledgers, calibration fits, and free-agent pools. The upgrade uses
+only the league key in the file (or the full Yahoo team key in a lineup), never
+the environment's default. Switching the default does not move a file again.
+This does not contact the tracker or change its stored keys.
+
+Files with unverifiable ownership or a conflicting destination are left where
+they were and reported by category, without printing their contents or league
+keys. The CLI does not read the remaining flat files as league data. Keep a
+private backup before resolving a conflict: verify the owner and compare both
+copies. Keep the intended canonical copy in the league folder and retain the
+other outside the snapshot cache, or clear the destination by backing up its
+contents and rerun the command to migrate the flat copy. Never infer ownership
+just from the current setting. If a run was interrupted, rerun it: an intact
+original or the same file at both paths can be migrated safely on retry.
 
 ## Synchronizing season data
 
